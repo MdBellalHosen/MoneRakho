@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useMediaQuery } from "@/lib/client/hooks";
 import { addDays, addMonths, longDate, monthGrid, parts, startOfMonth, weekdayNames } from "@/lib/dates";
 import type { CalendarDto, OccurrenceDto } from "@/lib/types";
@@ -29,6 +29,12 @@ export function MonthView(props: Props) {
   const reduced = useReducedMotion();
   const month = startOfMonth(selected);
   const previous = useRef(month);
+  // The months beside this one are drawn a moment later, so the first view is quick.
+  const [neighbours, setNeighbours] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setNeighbours(true), 300);
+    return () => clearTimeout(timer);
+  }, []);
   const swiped = useRef(false);
   const dragging = useRef(false);
   // With a mouse, dragging moves an event. With a finger, it changes the month.
@@ -99,7 +105,7 @@ export function MonthView(props: Props) {
         // Lifting the finger after a swipe must not also select the date under it.
         onClickCapture={(e) => dragging.current && e.stopPropagation()}
       >
-        {[-1, 0, 1].map((offset) => (
+        {(neighbours ? [-1, 0, 1] : [0]).map((offset) => (
           <div
             key={addMonths(month, offset)}
             data-current={offset === 0 ? "" : undefined}
@@ -136,7 +142,6 @@ function MonthGrid({ month, active, selected, today, weekStart, events, notes, w
             onClick={() => onSelect(date)}
             className={clsx(
               "flex min-h-13 min-w-0 flex-col items-center gap-0.5 pt-0.5 outline-offset-[-2px] sm:min-h-24 sm:items-stretch sm:border-b sm:border-line sm:p-1 lg:min-h-28",
-              !inMonth && "opacity-40",
               active && dropDate === date && "rounded-lg bg-sunken outline-2 outline-primary",
             )}
           >
@@ -145,7 +150,7 @@ function MonthGrid({ month, active, selected, today, weekStart, events, notes, w
               {isSelected && (
                 <motion.span layoutId="selected-day" transition={{ duration: 0.2, ease: "easeOut" }} className="absolute inset-0 rounded-full bg-primary" />
               )}
-              <span className={clsx("tabular relative text-[1.0625rem] font-medium", isSelected ? "text-on-primary" : isToday && "text-on-marigold", (isToday || isSelected) && "font-bold")}>
+              <span className={clsx("tabular relative text-[1.0625rem] font-medium", isSelected ? "text-on-primary" : isToday ? "text-on-marigold" : !inMonth && "text-muted", (isToday || isSelected) && "font-bold")}>
                 {parts(date).day}
               </span>
             </span>

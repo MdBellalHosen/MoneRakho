@@ -1,11 +1,17 @@
 "use client";
 
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EventDetailDto } from "@/lib/types";
-import { EventForm, type FormStart } from "./events/event-form";
+import type { FormStart } from "./events/event-form";
 import { EventSheet } from "./events/event-sheet";
-import { SearchSheet } from "./search-sheet";
+
+// Not needed for the first view. They load in the background right after it.
+const loadForm = () => import("./events/event-form");
+const loadSearch = () => import("./search-sheet");
+const EventForm = dynamic(() => loadForm().then((m) => m.EventForm), { ssr: false });
+const SearchSheet = dynamic(() => loadSearch().then((m) => m.SearchSheet), { ssr: false });
 
 interface Toast {
   id: number;
@@ -35,7 +41,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [form, setForm] = useState<FormStart | null>(null);
   const [event, setEvent] = useState<{ id: string; date: string } | null>(null);
   const [searching, setSearching] = useState(false);
+  const [used, setUsed] = useState({ form: false, search: false });
   const [toast, setToast] = useState<Toast | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => void Promise.all([loadForm(), loadSearch()]).catch(() => undefined), 1500);
+    return () => clearTimeout(timer);
+  }, []);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const counter = useRef(0);
 
@@ -51,17 +62,22 @@ export function UiProvider({ children }: { children: ReactNode }) {
       newEvent: (prefill) => {
         setSearching(false);
         setEvent(null);
+        setUsed((u) => ({ ...u, form: true }));
         setForm({ key: Date.now(), prefill });
       },
       editEvent: (detail) => {
         setEvent(null);
+        setUsed((u) => ({ ...u, form: true }));
         setForm({ key: Date.now(), event: detail });
       },
       openEvent: (id, date) => {
         setSearching(false);
         setEvent({ id, date });
       },
-      openSearch: () => setSearching(true),
+      openSearch: () => {
+        setUsed((u) => ({ ...u, search: true }));
+        setSearching(true);
+      },
       toast: showToast,
     }),
     [showToast],
@@ -71,10 +87,13 @@ export function UiProvider({ children }: { children: ReactNode }) {
     <MotionConfig reducedMotion="user">
       <Context.Provider value={value}>
         {children}
-        <SearchSheet open={searching} onClose={() => setSearching(false)} />
+        {used.search && <SearchSheet open={searching} onClose={() => setSearching(false)} />}
         <EventSheet target={event} onClose={() => setEvent(null)} />
-        <EventForm start={form} onClose={() => setForm(null)} />
-        <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[70] flex justify-center px-4 lg:bottom-8">
+        {used.form && <EventForm start={form} onClose={() => setForm(null)} />}
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[70] flex justify-center px-4 lg:bottom-8"
+        >
           <AnimatePresence mode="wait">
             {toast && (
               <motion.div

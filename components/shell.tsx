@@ -56,15 +56,18 @@ export function Shell({ children }: { children: ReactNode }) {
 function PageFade({ children }: { children: ReactNode }) {
   const section = usePathname().split("/")[1] || "home";
   return (
-    <motion.main
-      key={section}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.15 }}
-      className="flex w-full min-w-0 flex-1 flex-col pt-safe pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-0"
-    >
-      {children}
-    </motion.main>
+    // The first page is visible at once, without waiting for JavaScript.
+    <AnimatePresence initial={false}>
+      <motion.main
+        key={section}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.15 }}
+        className="flex w-full min-w-0 flex-1 flex-col pt-safe pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-0"
+      >
+        {children}
+      </motion.main>
+    </AnimatePresence>
   );
 }
 
@@ -80,7 +83,10 @@ function TabBar() {
         key={href}
         href={href}
         aria-current={active ? "page" : undefined}
-        className={clsx("flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold", active ? "text-primary" : "text-muted")}
+        className={clsx(
+          "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold",
+          active ? "text-primary" : "text-muted",
+        )}
       >
         <Icon aria-hidden className="size-6" strokeWidth={active ? 2.4 : 1.9} />
         {label}
@@ -88,7 +94,10 @@ function TabBar() {
     );
   };
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg sm:hidden">
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg sm:hidden"
+    >
       <div className="flex items-center px-1">
         {TABS.slice(0, 2).map(link)}
         <div className="flex flex-1 justify-center">
@@ -124,7 +133,11 @@ function SideNav() {
         )}
       >
         {active && (
-          <motion.span layoutId="side-active" transition={{ type: "spring", stiffness: 500, damping: 42 }} className="absolute inset-0 rounded-xl bg-sunken" />
+          <motion.span
+            layoutId="side-active"
+            transition={{ type: "spring", stiffness: 500, damping: 42 }}
+            className="absolute inset-0 rounded-xl bg-sunken"
+          />
         )}
         <Icon aria-hidden className="relative size-5.5 shrink-0" />
         <span className="relative max-lg:sr-only">{label}</span>
@@ -132,7 +145,10 @@ function SideNav() {
     );
   };
   return (
-    <nav aria-label="Main" className="sticky top-0 hidden h-dvh w-20 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3 sm:flex lg:w-60 lg:p-4">
+    <nav
+      aria-label="Main"
+      className="sticky top-0 hidden h-dvh w-20 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3 sm:flex lg:w-60 lg:p-4"
+    >
       <Link href="/" className="mb-4 flex min-h-12 items-center gap-2.5 px-1.5 max-lg:justify-center">
         {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG needs no optimisation */}
         <img src="/icons/icon.svg" alt="" className="size-9" />

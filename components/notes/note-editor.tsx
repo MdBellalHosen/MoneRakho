@@ -152,6 +152,8 @@ function Editor({ id: initialId, note }: { id: string | null; note: NoteDto | nu
 
   return (
     <article className="mx-auto w-full max-w-3xl px-5 pt-3 pb-10 sm:px-8 sm:pt-6">
+      {/* On large screens the list next to the note already has the page title. */}
+      <h1 className="sr-only lg:hidden">{draft.title || "Note"}</h1>
       <div className="mb-2 flex items-center">
         <Link href="/notes" className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 font-semibold text-primary hover:bg-sunken lg:hidden">
           <ArrowLeft className="size-5" /> Notes

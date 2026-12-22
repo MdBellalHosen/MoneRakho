@@ -119,6 +119,10 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 4. Copy the live URL into `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL`, then deploy again.
 5. Run `npm run db:deploy` and `npm run admin:create` with the live database in `.env`. If you already did this in section 2 with the same database, skip it.
 
+### After an update
+
+When an update adds a folder in `prisma/migrations`, run `npm run db:deploy` with the live database in `.env` **before** you merge or deploy it.
+
 ### Main schedule
 
 This file is in the repo. Vercel reads it on every production deploy.
