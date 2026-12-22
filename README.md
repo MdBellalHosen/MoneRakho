@@ -60,6 +60,7 @@ cp .env.example .env
 npm run keys:generate   # prints VAPID keys and random secrets for .env
 npm run db:deploy       # creates the tables
 npm run admin:create    # asks for your email and password
+npm run setup:check     # says what is missing and how to fix it
 npm run dev
 ```
 
@@ -106,6 +107,7 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 | `npm run db:deploy` | Apply existing migrations to the live database |
 | `npm run admin:create` | Create the admin or reset the password |
 | `npm run keys:generate` | Print new VAPID keys and secrets |
+| `npm run setup:check` | Check every key, the database, Gemini, Resend and the live site. Add `-- https://YOUR-APP.vercel.app` for the live site and `--email` for a test email |
 
 `TEST_DATABASE_URL` must be a **separate, empty** PostgreSQL database with the migrations applied. The tests delete everything in it. Never use the live database.
 
@@ -191,7 +193,13 @@ A notification is not an alarm. In silent mode it makes no sound.
 
 ## 7. Check that it really works
 
-Do this once after every big change:
+First let the computer check. Run this with your live address:
+
+```bash
+npm run setup:check -- https://YOUR-APP.vercel.app --email
+```
+
+It uses the keys in your `.env`, so they must be the same as on Vercel. Then test on the phone. Do this once after every big change:
 
 1. Add an event for **tomorrow**.
 2. Add a custom reminder about 20 minutes from now.
@@ -234,7 +242,7 @@ Do this once after every big change:
 │   └── db.ts
 ├── prisma/                    # schema and migrations
 ├── public/                    # icons, sw.js
-├── scripts/                   # admin:create, keys:generate
+├── scripts/                   # admin:create, keys:generate, setup:check
 ├── tests/
 ├── .env.example
 ├── vercel.json
