@@ -1,0 +1,301 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Login (managed by Better Auth) ─────────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  passkeys      Passkey[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
+
+model Passkey {
+  id           String    @id
+  name         String?
+  publicKey    String
+  credentialID String
+  counter      Int
+  deviceType   String
+  backedUp     Boolean
+  transports   String?
+  aaguid       String?
+  createdAt    DateTime? @default(now())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([credentialID])
+  @@map("passkey")
+}
+
+// ───────────── App ─────────────
+
+/// One row, id = 1.
+model Settings {
+  id                  Int       @id @default(1)
+  timezone            String    @default("Asia/Dhaka")
+  defaultReminderTime String    @default("09:00")
+  /// JSON list of reminder rules, see lib/schemas.ts
+  defaultReminders    Json      @default("[{\"kind\":\"DAYS\",\"daysBefore\":2},{\"kind\":\"DAYS\",\"daysBefore\":1}]")
+  emailMode           EmailMode @default(ALWAYS)
+  /// 0 = Sunday, 1 = Monday, 6 = Saturday
+  weekStart           Int       @default(0)
+  chatCanReadNotes    Boolean   @default(false)
+  remindersSeenAt     DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+enum EmailMode {
+  ALWAYS
+  ON_FAILURE
+}
+
+model Category {
+  id       String  @id @default(cuid())
+  name     String
+  /// Colour name from lib/categories.ts, not a hex value
+  colorKey String
+  icon     String
+  order    Int     @default(0)
+  events   Event[]
+}
+
+enum Repeat {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+/// Dates are local calendar dates ("2026-12-30") and times are local times ("19:00").
+/// They are never converted to UTC, so an all-day event cannot move to another day.
+model Event {
+  id          String           @id @default(cuid())
+  title       String
+  description String           @default("")
+  location    String           @default("")
+  categoryId  String?
+  category    Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  allDay      Boolean          @default(true)
+  startDate   String
+  startTime   String?
+  endTime     String?
+  repeat      Repeat           @default(NONE)
+  repeatUntil String?
+  /// Day of the month a monthly or yearly event belongs to. Keeps "the 31st" after a short month.
+  anchorDay   Int?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deletedAt   DateTime?
+  exceptions  EventException[]
+  rules       ReminderRule[]
+  reminders   Reminder[]
+  notes       Note[]
+
+  @@index([startDate])
+  @@index([deletedAt])
+}
+
+/// One date removed from a repeating event ("this one only").
+model EventException {
+  id             String @id @default(cuid())
+  eventId        String
+  event          Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  occurrenceDate String
+
+  @@unique([eventId, occurrenceDate])
+}
+
+enum ReminderKind {
+  DAYS
+  MINUTES
+}
+
+model ReminderRule {
+  id            String       @id @default(cuid())
+  eventId       String
+  event         Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  kind          ReminderKind
+  daysBefore    Int?
+  timeOfDay     String?
+  minutesBefore Int?
+  reminders     Reminder[]
+
+  @@index([eventId])
+}
+
+enum ReminderStatus {
+  PENDING
+  SENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+/// One notification at one exact moment. The scheduler sends these.
+model Reminder {
+  id             String         @id @default(cuid())
+  eventId        String
+  event          Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// Null for snoozed reminders, and after the rule was edited
+  ruleId         String?
+  rule           ReminderRule?  @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  occurrenceDate String
+  remindAt       DateTime       @db.Timestamptz(3)
+  status         ReminderStatus @default(PENDING)
+  isSnooze       Boolean        @default(false)
+  attempts       Int            @default(0)
+  claimedAt      DateTime?      @db.Timestamptz(3)
+  sentAt         DateTime?      @db.Timestamptz(3)
+  sentVia        String?
+  lastError      String?
+  createdAt      DateTime       @default(now())
+
+  @@unique([ruleId, occurrenceDate])
+  @@index([status, remindAt])
+  @@index([eventId])
+}
+
+model Note {
+  id        String          @id @default(cuid())
+  title     String          @default("")
+  body      String          @default("")
+  pinned    Boolean         @default(false)
+  color     String?
+  tags      String[]        @default([])
+  noteDate  String?
+  isPrivate Boolean         @default(false)
+  eventId   String?
+  event     Event?          @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  deletedAt DateTime?
+  items     ChecklistItem[]
+
+  @@index([noteDate])
+  @@index([deletedAt])
+}
+
+model ChecklistItem {
+  id     String  @id @default(cuid())
+  noteId String
+  note   Note    @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  text   String
+  done   Boolean @default(false)
+  order  Int     @default(0)
+
+  @@index([noteId])
+}
+
+model PushDevice {
+  id            String    @id @default(cuid())
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  deviceName    String
+  createdAt     DateTime  @default(now())
+  lastSuccessAt DateTime?
+  disabledAt    DateTime?
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  role      String
+  content   String
+  /// Event cards or a draft event shown with the message
+  extra     Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model CronRun {
+  id          String    @id @default(cuid())
+  source      String
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  dueCount    Int       @default(0)
+  sentCount   Int       @default(0)
+  failedCount Int       @default(0)
+  error       String?
+
+  @@index([startedAt])
+}
+
+/// One row per weekly summary, so it is sent only once.
+model WeeklySummary {
+  weekStart String   @id
+  sentAt    DateTime @default(now())
+}

@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-latin/wght.css";
+@import "@fontsource-variable/anek-bangla/wght.css";
+
+/* ───────────── Colours (PRD 5.2) ───────────── */
+
+:root {
+  color-scheme: light;
+  --bg: #f5f7f6;
+  --surface: #ffffff;
+  --sunken: #eaeeec;
+  --raised: #ffffff;
+  --line: #dde4e0;
+  --text: #14201c;
+  --muted: #55645e;
+  --primary: #0b6e4f;
+  --on-primary: #ffffff;
+  /* Marigold means "today" or "reminder". Do not use it for anything else. */
+  --marigold: #f5a524;
+  --marigold-soft: #fdf1da;
+  --marigold-text: #8a5200;
+  --on-marigold: #14201c;
+  --danger: #b42318;
+  --scrim: rgb(20 32 28 / 0.42);
+  --cat-green: #0b6e4f;
+  --cat-pink: #b4376b;
+  --cat-blue: #1f5fbf;
+  --cat-violet: #6b4bb8;
+  --cat-red: #b42318;
+  --cat-amber: #8a5200;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1513;
+  --surface: #18211e;
+  --sunken: #222d29;
+  --raised: #3a4943;
+  --line: #2c3834;
+  --text: #edf3f0;
+  --muted: #a3b3ac;
+  --primary: #4fd1a1;
+  --on-primary: #0e1513;
+  --marigold: #f5b544;
+  --marigold-soft: #33290f;
+  --marigold-text: #f5b544;
+  --on-marigold: #0e1513;
+  --danger: #ff8a7a;
+  --scrim: rgb(0 0 0 / 0.6);
+  --cat-green: #4fd1a1;
+  --cat-pink: #f28db2;
+  --cat-blue: #86b4ff;
+  --cat-violet: #b9a2f5;
+  --cat-red: #ff8a7a;
+  --cat-amber: #f5b544;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-marigold: var(--marigold);
+  --color-marigold-soft: var(--marigold-soft);
+  --color-marigold-text: var(--marigold-text);
+  --color-on-marigold: var(--on-marigold);
+  --color-danger: var(--danger);
+  --color-scrim: var(--scrim);
+
+  --font-sans: "Anek Latin Variable", "Anek Bangla Variable", system-ui, sans-serif;
+
+  --text-title: 2rem;
+  --text-title--line-height: 2.375rem;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.625rem;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    overscroll-behavior-y: none;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  [role="button"],
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  /* iPhone zooms the page when a field has text smaller than 16 px. */
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+@utility pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.45;
+  }
+}
+@utility skeleton {
+  border-radius: 0.5rem;
+  background: var(--sunken);
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
+
+@keyframes bell {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(16deg); }
+  45% { transform: rotate(-12deg); }
+  70% { transform: rotate(7deg); }
+}
+@utility bell-once {
+  transform-origin: 50% 10%;
+  animation: bell 0.5s ease-in-out 0.25s 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}

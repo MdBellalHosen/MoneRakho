@@ -1,0 +1,79 @@
+## Add an event
+Tap the + button. On a computer, use "New event" in the sidebar. Only the title and the date are needed. You can also open the calendar, tap a date and then tap "Add event" to start with that date.
+
+## Reminders before an event
+New events remind you 2 days before and 1 day before, at 9:00 AM. After you save, the app shows the exact times. In the event form, use "Add reminder" to choose the same day, 1 day, 2 days or 1 week before, 1 hour before (only for events with a start time), or your own number of days and time. An event can have up to 5 reminders.
+
+## Change the default reminders
+Open Settings, then "Default reminders". There you choose which reminders new events start with, and the usual time. Changing the usual time also moves waiting reminders that use it.
+
+## Turn on notifications on iPhone
+1. Open the website in Safari.
+2. Tap Share, then "Add to Home Screen", then "Add".
+3. Open the app from the new icon, not from Safari, and log in.
+4. Open Settings, then Notifications, and tap "Turn on notifications", then "Allow".
+5. Tap "Send test notification" and lock the phone. The test should arrive in a few seconds.
+The iPhone needs iOS 16.4 or newer.
+
+## Notifications do not arrive
+Check these in order. Open the app from the Home Screen icon and see if Home shows a warning. Open Settings, then Notifications, and tap "Send test notification". On the iPhone, open Settings, Notifications, MoneRakho and make sure "Allow Notifications" is on. If you use Focus or Do Not Disturb, add the app to the allowed apps. A notification makes no sound in silent mode. If nothing helps, remove the app from the Home Screen and install it again.
+
+## Why a reminder can be a few minutes late
+The server checks for due reminders every 15 minutes, so a 9:00 AM reminder arrives between 9:00 and about 9:15.
+
+## Email copy of reminders
+Every reminder is also sent by email, in case the phone does not show it. In Settings, under Notifications, you can change this to "Only if the notification fails".
+
+## Snooze
+Open the event and tap "Remind me again". Choose in 1 hour, this evening at 6:00 PM, or tomorrow morning. The time must be before the event starts.
+
+## Sent reminders
+Open Home and tap the bell to see what was sent, when, and whether anything failed.
+
+## Weekly summary
+Every Sunday at 9:00 AM the app sends a summary of the week. If it does not arrive, notifications are not working, so check them before you miss something.
+
+## Repeating events
+In the event form, set "Repeat" to daily, weekly, monthly or yearly. You can also set an end date. A monthly event on the 31st uses the last day of shorter months. When you edit or delete a repeating event, the app asks if you mean only this one, or this one and all future ones.
+
+## Edit or delete an event
+Tap the event, then "Edit" or "Delete". After deleting, tap "Undo" within a few seconds to bring it back.
+
+## Calendar views
+The Calendar has Month, Week, Day and Agenda views. Swipe left or right, or use the arrows, to move. "Today" brings you back. Tap the month name to jump to another month or year.
+
+## Notes
+Open Notes and tap "New note". Notes save by themselves while you type. A note can have text, a checklist, tags and a colour. Tap the pin to keep a note at the top and on Home. Give a note a date to show it on the calendar, or link it to an event, for example a gift list for a wedding.
+
+## Private notes
+Open a note and turn on "Private". The chat can never read a private note.
+
+## Let the chat read notes
+The chat cannot read any note until you allow it. Open Settings, then Chat, and turn on "Chat can read my notes". Private notes stay hidden even then.
+
+## Search
+Tap the search icon in the Calendar or in Notes. It finds events by title, place and description, and notes by title, text, checklist and tag.
+
+## Categories
+Open Settings, then Categories. You can add, rename, recolour or delete a category. Events in a deleted category stay, without a category.
+
+## Light and dark theme
+Open Settings, then Appearance, and choose Light, Dark or Same as phone.
+
+## Export or back up data
+Open Settings, then "Your data". Download everything as a JSON file, or only the events as an .ics file that other calendar apps can open.
+
+## Offline
+Without internet you can still read events and notes you opened before. Adding and editing needs internet.
+
+## Face ID login
+Open Settings, then Security, and tap "Add Face ID or passkey". Next time, tap "Use Face ID or passkey" on the login page.
+
+## Password and log out
+Open Settings, then Security, to change the password, log out, or log out all devices. If you forget the password, run "npm run admin:create" on the computer that has the project.
+
+## What the chat can do
+Ask about your events, reminders and notes, or how to use the app, in Bangla, Banglish or English. You can also write "Add a doctor appointment on 2 January at 5 PM". The chat shows a card and saves the event only after you tap "Add". Today, This week and Next event work even when the AI limit is reached. The chat cannot answer questions outside this app.
+
+## Clear the chat
+Tap the bin icon at the top of the chat. Messages are also deleted automatically after 30 days.

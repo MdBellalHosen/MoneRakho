@@ -5,8 +5,8 @@ Personal calendar, notes and reminder app with a built-in chat assistant.
 | | |
 |---|---|
 | Owner | Allen Ahmed |
-| Status | Planning, no code yet |
-| Version | 1.0, 22 December 2026 |
+| Status | Built. Not deployed yet |
+| Version | 1.1, 23 December 2026 |
 | Platform | Website, installed on iPhone from "Add to Home Screen" |
 | Hosting | Vercel |
 | Users | One person (Admin) |
@@ -239,7 +239,7 @@ Input text is never smaller than 16 px, because iPhone zooms the page on smaller
 | Width | Layout |
 |---|---|
 | Under 640 px (phone) | Bottom tab bar: Home, Calendar, **+**, Notes, Chat. Forms open as bottom sheets. Settings opens from Home |
-| 640 to 1023 px (tablet) | Icon rail on the left, calendar and day list side by side |
+| 640 to 1023 px (tablet) | Icon rail on the left, day list under the calendar, so event titles stay readable |
 | 1024 px and up (desktop) | Sidebar, calendar in the middle, day details or chat on the right. Forms open as dialogs |
 
 - Must work from 320 px to 1920 px with no sideways scrolling.
@@ -281,7 +281,7 @@ Use only `transform` and `opacity` so it stays smooth. If the phone has Reduce M
 | Part | Choice | Why |
 |---|---|---|
 | Framework | Next.js 16 (App Router), TypeScript | Runs on Vercel without extra setup |
-| UI | Tailwind CSS, shadcn/ui, Motion | Fast to build, full control over style |
+| UI | Tailwind CSS, Radix UI, Motion | Fast to build, full control over style |
 | Database | PostgreSQL on Supabase Free | Also provides a backup scheduler |
 | ORM | Prisma | Typed queries and migrations |
 | Login | Better Auth with sign-up disabled | Email and password now, passkey later |
@@ -370,8 +370,9 @@ Checked on 22 December 2026. Check again before launch.
 | `Settings` | `timezone` (Asia/Dhaka), `defaultReminderTime` (09:00), `defaultReminders`, `emailMode`, `weekStart`, `theme`, `chatCanReadNotes` |
 | `Category` | `name`, `colorKey`, `icon`, `order` |
 | `Event` | `title`, `description`, `location`, `categoryId`, `allDay`, `startDate`, `startTime`, `endTime`, `repeat`, `repeatUntil`, `deletedAt` |
-| `EventException` | `eventId`, `occurrenceDate`, `isCancelled`, changed fields. Used for "this one only" |
+| `EventException` | `eventId`, `occurrenceDate`. A date removed from a repeating event. "Change this one only" removes the date and creates a separate event |
 | `ReminderRule` | `eventId`, `daysBefore` + `timeOfDay`, or `minutesBefore` |
+| `WeeklySummary` | `weekStart`. One row per summary, so it is sent once |
 | `Reminder` | `ruleId`, `eventId`, `occurrenceDate`, `remindAt` (UTC), `status`, `attempts`, `sentVia`, `sentAt`, `lastError` |
 | `Note` | `title`, `body`, `pinned`, `color`, `tags`, `noteDate`, `eventId`, `isPrivate`, `deletedAt` |
 | `ChecklistItem` | `noteId`, `text`, `done`, `order` |
@@ -389,10 +390,11 @@ Checked on 22 December 2026. Check again before launch.
 |---|---|---|
 | `/api/events`, `/api/events/[id]` | GET, POST, PATCH, DELETE | Events and their reminder rules |
 | `/api/notes`, `/api/notes/[id]` | GET, POST, PATCH, DELETE | Notes and checklists |
-| `/api/reminders/[id]/snooze` | POST | Snooze |
+| `/api/reminders`, `/api/reminders/snooze` | GET, POST | Reminder list, snooze |
+| `/api/home`, `/api/settings`, `/api/categories` | GET, POST, PATCH, DELETE | Home screen, settings |
 | `/api/push/subscribe` | POST, DELETE | Save or remove a device |
 | `/api/push/test` | POST | Test notification |
-| `/api/chat` | POST | Chat, streamed |
+| `/api/chat`, `/api/chat/quick` | GET, POST, DELETE | Chat, and the quick buttons that use no AI |
 | `/api/export` | GET | JSON or .ics |
 | `/api/cron/reminders` | POST | Called by both schedulers |
 
@@ -416,6 +418,7 @@ The model never guesses about my data. It asks the server through these read-onl
 | Tool | Returns |
 |---|---|
 | `find_events(from, to, text)` | Events in a date range |
+| `search_events(text)` | Events by name, when the date is not known |
 | `get_next_events(count)` | Next upcoming events |
 | `get_reminders(eventId)` | When reminders will be or were sent |
 | `search_notes(text)` | Matching notes, never private ones. Works only if `chatCanReadNotes` is on |
@@ -464,17 +467,24 @@ Push notifications come before the calendar on purpose. They are the riskiest pa
 | **5. Chat** | Chat, tools, help text, quick buttons, privacy switches | All 11 questions in section 7 give the correct result |
 | **6. Finish** | Week and day views, snooze, weekly summary, export, offline reading, Face ID, final animation | Final checklist below is complete |
 
+### What is not built
+
+- CAL-8 (P2): drag an event to another date
+- NOTE-10 (P2): archive. Deleted notes can be undone for a few seconds and stay in the database for 30 days, but there is no screen to restore them later
+
 ### Final checklist
+
+Checked items were tested on a computer. The others need the live site and a real iPhone.
 
 - [ ] Reminders arrived on the real iPhone for 7 days in a row
 - [ ] Turning off the main schedule still delivers through the backup
-- [ ] Calling the reminder endpoint twice at the same moment sends one notification
-- [ ] Changing an event's date moves its reminders
+- [x] Calling the reminder endpoint twice at the same moment sends one notification
+- [x] Changing an event's date moves its reminders
 - [ ] Tested at 320, 390, 768, 1024 and 1440 px, in light and dark
 - [ ] Bangla titles show correctly in the calendar, the notification and the email
 - [ ] Reduce Motion works
 - [ ] Lighthouse mobile: Performance 90+, Accessibility 95+
-- [ ] No secret appears in the browser code or in the GitHub repo
+- [x] No secret appears in the browser code or in the GitHub repo
 - [ ] Export file opens and contains every event and note
 
 ---

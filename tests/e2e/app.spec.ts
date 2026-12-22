@@ -1,0 +1,171 @@
+import { expect, test, type Page } from "@playwright/test";
+import { addDays, addMonths, localNow, monthName, shortDate } from "../../lib/dates";
+import { ADMIN, CRON_SECRET } from "../../playwright.config";
+
+const today = localNow(new Date(), "Asia/Dhaka").date;
+const inDays = (n: number) => addDays(today, n);
+
+test.describe.configure({ mode: "serial" });
+let page: Page;
+
+test.beforeAll(async ({ browser }, info) => {
+  page = await browser.newPage({ ...info.project.use });
+  await page.goto("/calendar");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email").fill(ADMIN.email);
+  await page.getByLabel("Password").fill(ADMIN.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("heading", { name: "Next 7 days" })).toBeVisible();
+});
+test.afterAll(() => page.close());
+
+const newEvent = async () => {
+  await page.getByRole("button", { name: "New event" }).filter({ visible: true }).click();
+  return page.getByRole("dialog", { name: "New event" });
+};
+
+test("saves an event and says when the phone will be notified", async ({}, info) => {
+  const form = await newEvent();
+  await form.getByRole("button", { name: "Save event" }).click();
+  await expect(form.getByText("Add a title")).toBeVisible();
+  await form.getByLabel("Title").fill(`বিয়ে ${info.project.name}`);
+  await form.getByLabel("Date").fill(inDays(8));
+  await form.getByRole("button", { name: "Save event" }).click();
+  await expect(page.getByText(`Saved. You'll be reminded ${shortDate(inDays(6))} and ${shortDate(inDays(7))}, 9:00 AM.`)).toBeVisible();
+});
+
+test("warns when every reminder time has passed", async ({}, info) => {
+  const form = await newEvent();
+  await form.getByLabel("Title").fill(`Late ${info.project.name}`);
+  await form.getByLabel("Date").fill(today);
+  await form.getByRole("button", { name: "Save event" }).click();
+  await expect(form.getByText("These reminder times have already passed")).toBeVisible();
+  await form.getByRole("button", { name: "Save without a reminder" }).click();
+  await expect(page.getByText("Saved, without a reminder.")).toBeVisible();
+});
+
+test("edits, snoozes, deletes and restores an event", async ({}, info) => {
+  const name = `Late ${info.project.name}`;
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: new RegExp(name) }).last().click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name })).toBeVisible();
+  await sheet.getByRole("button", { name: "Edit" }).click();
+  const form = page.getByRole("dialog", { name: "Edit event" });
+  await form.getByLabel("Date").fill(inDays(5));
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form).toBeHidden();
+
+  await page.getByRole("radio", { name: "Agenda" }).click();
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await sheet.getByRole("button", { name: "Remind me again" }).click();
+  await page.getByRole("menuitem", { name: /Tomorrow morning/ }).click();
+  await expect(page.getByText(`You'll be reminded again ${shortDate(inDays(1))}, 9:00 AM.`)).toBeVisible();
+
+  await sheet.getByRole("button", { name: "Delete" }).click();
+  await sheet.getByRole("button", { name: "Delete event" }).click();
+  await expect(page.getByRole("button", { name: new RegExp(name) })).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
+});
+
+test("moves between months, and shows every view without sideways scrolling", async ({}, info) => {
+  await page.goto("/calendar");
+  const next = addMonths(today, 1);
+  if (info.project.name === "desktop") await page.getByRole("button", { name: "Next", exact: true }).click();
+  else {
+    const box = (await page.locator("[data-current]").boundingBox())!;
+    await page.mouse.move(box.x + 300, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 40, box.y + 104, { steps: 12 });
+    await page.mouse.up();
+  }
+  await expect(page.getByRole("button", { name: new RegExp(`^${monthName(next)}`) })).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  for (const view of ["Week", "Day", "Agenda", "Month"]) {
+    await page.getByRole("radio", { name: view }).click();
+    await page.waitForTimeout(250);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test("saves a note while typing, and finds it again", async ({}, info) => {
+  const title = `Gift list ${info.project.name}`;
+  await page.goto("/notes/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("button", { name: "Add checklist item" }).click();
+  await page.keyboard.type("Watch");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Flowers");
+  await page.getByRole("checkbox", { name: "Watch" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/notes\/c\w+/);
+  await page.reload();
+  await expect(page.getByLabel("Item 2")).toHaveValue("Flowers");
+  await expect(page.getByRole("checkbox", { name: "Watch" })).toBeChecked();
+  await page.goto("/notes");
+  await page.getByLabel("Search notes").fill("flowers");
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+});
+
+test("answers in the chat, adds an event only after a tap, and explains the limit", async () => {
+  await page.goto("/chat");
+  await page.getByRole("button", { name: "Next event" }).click();
+  await expect(page.getByText("Your next event:").last()).toBeVisible();
+  const ask = async (text: string) => {
+    await page.getByLabel("Your question").fill(text);
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+  };
+  await ask("Amar porer event kobe?");
+  await expect(page.getByText(/Tool said: .*event_id/).last()).toBeVisible();
+  await ask("show my note");
+  await expect(page.getByText(/Note access is off/).last()).toBeVisible();
+  await ask("2 January doctor appointment add koro");
+  await page.getByRole("button", { name: "Add", exact: true }).last().click();
+  await expect(page.getByText("Event added.")).toBeVisible();
+  await ask("limit");
+  await expect(page.getByText(/free AI limit is reached/)).toBeVisible();
+});
+
+test("keeps strangers out", async ({ playwright, baseURL }) => {
+  const stranger = await playwright.request.newContext({ baseURL });
+  for (const path of ["home", "events?q=a", "notes", "settings", "chat", "reminders", "export", "push/subscribe"])
+    expect((await stranger.get(`/api/${path}`)).status(), path).toBe(401);
+  expect((await stranger.post("/api/events", { data: {} })).status()).toBe(401);
+  const signUp = await stranger.post("/api/auth/sign-up/email", { data: { email: "x@example.com", password: "long-password-1", name: "x" } });
+  expect(signUp.ok()).toBe(false);
+  expect((await stranger.post("/api/cron/reminders")).status()).toBe(401);
+  expect((await stranger.post("/api/cron/reminders", { headers: { Authorization: `Bearer ${CRON_SECRET}` } })).status()).toBe(200);
+  // Another website cannot use the open login.
+  const crossSite = await page.request.post("/api/chat/quick", { data: { kind: "today" }, headers: { Origin: "https://evil.example" } });
+  expect(crossSite.status()).toBe(403);
+});
+
+test("downloads a full export", async () => {
+  const json = await (await page.request.get("/api/export?format=json")).json();
+  expect(json.events.length).toBeGreaterThan(0);
+  expect(json.notes.length).toBeGreaterThan(0);
+  const ics = await (await page.request.get("/api/export?format=ics")).text();
+  expect(ics).toContain("BEGIN:VEVENT");
+  expect(ics).toContain("SUMMARY:বিয়ে");
+});
+
+test("stays readable offline", async () => {
+  await page.goto("/calendar");
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Next 7 days" })).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByText(/Offline\. You can read/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Next event" })).toBeVisible();
+  await page.context().setOffline(false);
+});
+
+test("logs out and removes private pages from the device", async () => {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await page.evaluate(() => caches.keys())).not.toContain("data-v1");
+});
