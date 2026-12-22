@@ -105,9 +105,9 @@ export function CalendarPage() {
       {error && !data && <LoadError error={error} onRetry={() => void mutate()} />}
 
       {view === "month" && (
-        <div className="grid flex-1 gap-6 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
           <MonthView selected={selected} today={today} weekStart={weekStart} events={events} notes={notes} wide={wide} onSelect={setChosen} onStep={step} />
-          <div className="px-2 pb-6 max-md:border-t max-md:border-line max-md:pt-3 md:border-l md:border-line md:pl-6">{dayPanel}</div>
+          <div className="px-2 pb-6 max-lg:border-t max-lg:border-line max-lg:pt-3 lg:border-l lg:border-line lg:pl-6">{dayPanel}</div>
         </div>
       )}
       {(view === "week" || view === "day") && (

@@ -9,6 +9,7 @@
   --bg: #f5f7f6;
   --surface: #ffffff;
   --sunken: #eaeeec;
+  --raised: #ffffff;
   --line: #dde4e0;
   --text: #14201c;
   --muted: #55645e;
@@ -34,6 +35,7 @@
   --bg: #0e1513;
   --surface: #18211e;
   --sunken: #222d29;
+  --raised: #3a4943;
   --line: #2c3834;
   --text: #edf3f0;
   --muted: #a3b3ac;
@@ -57,6 +59,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
   --color-line: var(--line);
   --color-text: var(--text);
   --color-muted: var(--muted);

@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import useSWR from "swr";
 import { COLOR_KEYS } from "@/lib/categories";
 import { fetcher, messageOf, request } from "@/lib/client/api";
@@ -134,9 +135,13 @@ function Editor({ id: initialId, note }: { id: string | null; note: NoteDto | nu
     }
   }
 
-  const setItems = (items: Item[]) => change({ items });
+  /** With `focus`, the cursor moves in the same tap. iPhone hides the keyboard if it moves later. */
+  function setItems(items: Item[], focus?: number) {
+    if (focus === undefined) return change({ items });
+    flushSync(() => change({ items }));
+    itemsRef.current?.querySelectorAll<HTMLInputElement>("input[data-item]")[focus]?.focus();
+  }
   const itemsRef = useRef<HTMLUListElement>(null);
-  const focusItem = (index: number) => requestAnimationFrame(() => itemsRef.current?.querySelectorAll<HTMLInputElement>("input[data-item]")[index]?.focus());
 
   function addTag() {
     const value = tag.trim().replace(/^#/, "").toLowerCase();
@@ -193,12 +198,10 @@ function Editor({ id: initialId, note }: { id: string | null; note: NoteDto | nu
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                       e.preventDefault();
-                      setItems([...draft.items.slice(0, i + 1), newItem(), ...draft.items.slice(i + 1)]);
-                      focusItem(i + 1);
+                      setItems([...draft.items.slice(0, i + 1), newItem(), ...draft.items.slice(i + 1)], i + 1);
                     } else if (e.key === "Backspace" && item.text === "") {
                       e.preventDefault();
-                      setItems(draft.items.filter((x) => x !== item));
-                      if (i > 0) focusItem(i - 1);
+                      setItems(draft.items.filter((x) => x !== item), Math.max(0, i - 1));
                     }
                   }}
                   className={clsx("min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none transition-colors duration-200", item.done && "text-muted line-through")}
@@ -208,7 +211,7 @@ function Editor({ id: initialId, note }: { id: string | null; note: NoteDto | nu
             ))}
           </AnimatePresence>
         </ul>
-        <Button variant="plain" className="-ml-3 px-3" onClick={() => { setItems([...draft.items, newItem()]); focusItem(draft.items.length); }}>
+        <Button variant="plain" className="-ml-3 px-3" onClick={() => { setItems([...draft.items, newItem()], draft.items.length); }}>
           <Plus className="size-5" /> Add checklist item
         </Button>
 

@@ -72,19 +72,19 @@ async function history(settings: AppSettings): Promise<Interactions.Step[]> {
 }
 
 export async function askChat(message: string, now = new Date()): Promise<ChatMessageDto> {
-  if (!process.env.GEMINI_API_KEY)
-    throw new ApiError(503, "The chat is not set up yet. Add GEMINI_API_KEY, or use the buttons above");
+  if (!process.env.GEMINI_API_KEY) throw new ApiError(503, "The chat is not set up yet. Add GEMINI_API_KEY, or use the buttons above");
 
   const settings = await getSettings();
   const ctx: ToolContext = { settings, today: localNow(now, settings.timezone).date, events: [], draft: null, noteIds: [] };
-  const steps: Interactions.Step[] = [
-    ...(await history(settings)),
-    { type: "user_input", content: [{ type: "text", text: message }] },
-  ];
+  const steps: Interactions.Step[] = [...(await history(settings)), { type: "user_input", content: [{ type: "text", text: message }] }];
 
   const answer = await converse(steps, instructions(settings, now), ctx);
   await save("user", message);
-  const saved = await save("assistant", answer, { events: ctx.draft ? [] : ctx.events.slice(0, 6), draft: ctx.draft, noteIds: ctx.noteIds });
+  const saved = await save("assistant", answer, {
+    events: ctx.draft ? [] : ctx.events.slice(0, 6),
+    draft: ctx.draft,
+    noteIds: ctx.noteIds,
+  });
   return toChatDto(saved);
 }
 
@@ -115,22 +115,31 @@ async function converse(steps: Interactions.Step[], system: string, ctx: ToolCon
 }
 
 async function callModel(
-  ai: GoogleGenAI, { input, system, tools }: { input: Interactions.Step[]; system: string; tools: ReturnType<typeof toolDeclarations> },
+  ai: GoogleGenAI,
+  { input, system, tools }: { input: Interactions.Step[]; system: string; tools: ReturnType<typeof toolDeclarations> },
 ) {
   try {
-    return await ai.interactions.create({
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-      input,
-      system_instruction: system,
-      tools,
-      generation_config: { max_output_tokens: 1500 },
-      // Google keeps no copy of the conversation for later turns.
-      store: false,
-    });
+    return await ai.interactions.create(
+      {
+        model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+        input,
+        system_instruction: system,
+        tools,
+        generation_config: { max_output_tokens: 1500 },
+        // Google keeps no copy of the conversation for later turns.
+        store: false,
+      },
+      // The person can send the question again. Waiting for silent retries feels broken.
+      { timeout_ms: 20_000, retries: { strategy: "none" } },
+    );
   } catch (error) {
     const status = (error as { status?: number; statusCode?: number }).status ?? (error as { statusCode?: number }).statusCode;
     console.error("Gemini request failed", status, (error as Error).message);
-    if (status === 429) throw new ApiError(429, "The free AI limit is reached. Try again in a minute, or tomorrow if it continues. The buttons above still work");
+    if (status === 429)
+      throw new ApiError(
+        429,
+        "The free AI limit is reached. Try again in a minute, or tomorrow if it continues. The buttons above still work",
+      );
     if (status === 401 || status === 403) throw new ApiError(502, "Google did not accept the API key. Check GEMINI_API_KEY");
     if (status === 404) throw new ApiError(502, "This Gemini model is not available. Change GEMINI_MODEL");
     throw new ApiError(502, "The chat cannot reach Google right now. Try again, or use the buttons above");
