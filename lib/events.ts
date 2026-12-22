@@ -100,7 +100,7 @@ export const toReminderDto = (r: Prisma.ReminderGetPayload<{ include: { event: t
 export async function getEvent(id: string, date?: LocalDate): Promise<EventDetailDto> {
   const event = await db.event.findFirst({
     where: { id, deletedAt: null },
-    include: { ...listInclude, rules: true, notes: { where: { deletedAt: null }, include: noteInclude } },
+    include: { ...listInclude, rules: true, notes: { where: { deletedAt: null, archivedAt: null }, include: noteInclude } },
   });
   if (!event) throw new ApiError(404, "This event no longer exists");
 
@@ -215,6 +215,21 @@ export async function updateEvent(id: string, scope: "one" | "future", date: Loc
     await syncEventReminders(tx, next.id, clock);
     return { id: next.id, date: next.startDate };
   });
+}
+
+/**
+ * Moves an event to another date and keeps everything else, used by dragging in the calendar.
+ * For a repeating event only the dragged date moves.
+ */
+export async function moveEvent(id: string, date: LocalDate, to: LocalDate) {
+  const event = await db.event.findFirst({ where: { id, deletedAt: null }, include: { rules: true } });
+  if (!event) throw new ApiError(404, "This event no longer exists");
+  const { title, description, location, categoryId, allDay, startTime, endTime } = event;
+  const moved = await updateEvent(id, "one", date, {
+    title, description, location, categoryId, allDay, startTime, endTime,
+    startDate: to, repeat: "NONE", repeatUntil: null, reminders: event.rules.map(toRuleInput),
+  });
+  return { ...moved, split: event.repeat !== "NONE" };
 }
 
 /** Returns what is needed to undo the delete. */

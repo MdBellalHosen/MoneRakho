@@ -229,20 +229,21 @@ model Reminder {
 }
 
 model Note {
-  id        String          @id @default(cuid())
-  title     String          @default("")
-  body      String          @default("")
-  pinned    Boolean         @default(false)
-  color     String?
-  tags      String[]        @default([])
-  noteDate  String?
-  isPrivate Boolean         @default(false)
-  eventId   String?
-  event     Event?          @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  deletedAt DateTime?
-  items     ChecklistItem[]
+  id         String          @id @default(cuid())
+  title      String          @default("")
+  body       String          @default("")
+  pinned     Boolean         @default(false)
+  color      String?
+  tags       String[]        @default([])
+  noteDate   String?
+  isPrivate  Boolean         @default(false)
+  eventId    String?
+  event      Event?          @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  archivedAt DateTime?
+  deletedAt  DateTime?
+  items      ChecklistItem[]
 
   @@index([noteDate])
   @@index([deletedAt])

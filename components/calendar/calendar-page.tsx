@@ -3,10 +3,10 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
-import { fetcher } from "@/lib/client/api";
-import { useMediaQuery, useSettings, useToday } from "@/lib/client/hooks";
+import { fetcher, messageOf, request } from "@/lib/client/api";
+import { useMediaQuery, useRefresh, useSettings, useToday } from "@/lib/client/hooks";
 import { addDays, addMonths, longDate, monthGrid, monthName, parts, relativeDay, shortDate, startOfMonth, startOfWeek } from "@/lib/dates";
-import type { CalendarDto } from "@/lib/types";
+import type { CalendarDto, OccurrenceDto } from "@/lib/types";
 import { DayList, NoteRow } from "../events/day-list";
 import { EventRow } from "../events/event-row";
 import { Button, IconButton } from "../ui/button";
@@ -24,6 +24,7 @@ const AGENDA_DAYS = 60;
 
 export function CalendarPage() {
   const ui = useUi();
+  const refresh = useRefresh();
   const today = useToday();
   const { data: settings } = useSettings();
   const weekStart = settings?.weekStart ?? 0;
@@ -44,6 +45,31 @@ export function CalendarPage() {
 
   const step = (direction: 1 | -1) =>
     setChosen(view === "month" ? addMonths(selected, direction) : addDays(selected, direction * (view === "week" ? 7 : 1)));
+
+  async function move(event: OccurrenceDto, to: string) {
+    const post = (id: string, date: string, target: string) =>
+      request<{ id: string; date: string; split: boolean }>(`/api/events/${id}/move`, "POST", { date, to: target });
+    try {
+      const moved = await post(event.id, event.date, to);
+      setChosen(to);
+      await refresh();
+      const undo = async () => {
+        if (moved.split) {
+          // The moved date became its own event. Remove it and give the date back to the series.
+          await request(`/api/events/${moved.id}?scope=future&date=${to}`, "DELETE");
+          await request(`/api/events/${event.id}/restore`, "POST", { type: "exception", date: event.date });
+        } else await post(event.id, to, event.date);
+        setChosen(event.date);
+        await refresh();
+        ui.toast("Event moved back.");
+      };
+      ui.toast(`Moved to ${shortDate(to)}${moved.split ? ", this one only" : ""}.${to >= today && event.date >= today ? " Its reminders moved too." : ""}`, {
+        action: { label: "Undo", run: () => void undo().catch((e) => ui.toast(messageOf(e), { tone: "error" })) },
+      });
+    } catch (e) {
+      ui.toast(messageOf(e), { tone: "error" });
+    }
+  }
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(selected, weekStart), i));
   const heading =
@@ -106,7 +132,7 @@ export function CalendarPage() {
 
       {view === "month" && (
         <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-          <MonthView selected={selected} today={today} weekStart={weekStart} events={events} notes={notes} wide={wide} onSelect={setChosen} onStep={step} />
+          <MonthView selected={selected} today={today} weekStart={weekStart} events={events} notes={notes} wide={wide} onSelect={setChosen} onStep={step} onMove={(event, to) => void move(event, to)} />
           <div className="px-2 pb-6 max-lg:border-t max-lg:border-line max-lg:pt-3 lg:border-l lg:border-line lg:pl-6">{dayPanel}</div>
         </div>
       )}

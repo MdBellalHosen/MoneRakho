@@ -6,7 +6,7 @@ Personal calendar, notes and reminder app with a built-in chat assistant.
 |---|---|
 | Owner | Allen Ahmed |
 | Status | Built. Not deployed yet |
-| Version | 1.1, 23 December 2026 |
+| Version | 1.2, 23 December 2026 |
 | Platform | Website, installed on iPhone from "Add to Home Screen" |
 | Hosting | Vercel |
 | Users | One person (Admin) |
@@ -374,7 +374,7 @@ Checked on 22 December 2026. Check again before launch.
 | `ReminderRule` | `eventId`, `daysBefore` + `timeOfDay`, or `minutesBefore` |
 | `WeeklySummary` | `weekStart`. One row per summary, so it is sent once |
 | `Reminder` | `ruleId`, `eventId`, `occurrenceDate`, `remindAt` (UTC), `status`, `attempts`, `sentVia`, `sentAt`, `lastError` |
-| `Note` | `title`, `body`, `pinned`, `color`, `tags`, `noteDate`, `eventId`, `isPrivate`, `deletedAt` |
+| `Note` | `title`, `body`, `pinned`, `color`, `tags`, `noteDate`, `eventId`, `isPrivate`, `archivedAt`, `deletedAt` |
 | `ChecklistItem` | `noteId`, `text`, `done`, `order` |
 | `PushDevice` | `endpoint` (unique), `p256dh`, `auth`, `deviceName`, `lastSuccessAt`, `disabledAt` |
 | `ChatMessage` | `role`, `content`, `createdAt` |
@@ -467,11 +467,6 @@ Push notifications come before the calendar on purpose. They are the riskiest pa
 | **5. Chat** | Chat, tools, help text, quick buttons, privacy switches | All 11 questions in section 7 give the correct result |
 | **6. Finish** | Week and day views, snooze, weekly summary, export, offline reading, Face ID, final animation | Final checklist below is complete |
 
-### What is not built
-
-- CAL-8 (P2): drag an event to another date
-- NOTE-10 (P2): archive. Deleted notes can be undone for a few seconds and stay in the database for 30 days, but there is no screen to restore them later
-
 ### Final checklist
 
 Checked items were tested on a computer. The others need the live site and a real iPhone.
@@ -480,9 +475,9 @@ Checked items were tested on a computer. The others need the live site and a rea
 - [ ] Turning off the main schedule still delivers through the backup
 - [x] Calling the reminder endpoint twice at the same moment sends one notification
 - [x] Changing an event's date moves its reminders
-- [ ] Tested at 320, 390, 768, 1024 and 1440 px, in light and dark
+- [x] Tested at 320, 390, 768, 1024 and 1440 px, in light and dark
 - [ ] Bangla titles show correctly in the calendar, the notification and the email
-- [ ] Reduce Motion works
+- [x] Reduce Motion works
 - [ ] Lighthouse mobile: Performance 90+, Accessibility 95+
 - [x] No secret appears in the browser code or in the GitHub repo
 - [ ] Export file opens and contains every event and note
@@ -498,7 +493,7 @@ Checked items were tested on a computer. The others need the live site and a rea
 | Both schedulers stop | Home shows a red warning if the last check is more than 1 hour old. The Sunday summary will also be missing |
 | Supabase project is paused | Steady activity prevents it. A paused project can be restored from the dashboard |
 | Gemini model is removed or its limit changes | Model name is an environment variable, quick buttons work without AI |
-| Data loss | Monthly reminder to export. Export from Settings at any time |
+| Data loss | Reminder to download a copy in the first Sunday summary of each month. Export from Settings at any time |
 
 ---
 

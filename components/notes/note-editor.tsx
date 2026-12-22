@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowLeft, CalendarPlus, Check, Pin, Plus, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, Check, Pin, Plus, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +30,7 @@ interface Draft {
   items: Item[];
   pinned: boolean;
   isPrivate: boolean;
+  archived: boolean;
   color: NoteDto["color"];
   tags: string[];
   noteDate: string | null;
@@ -38,7 +39,7 @@ interface Draft {
 
 let nextKey = 1;
 const newItem = (text = "", done = false): Item => ({ key: nextKey++, text, done });
-const EMPTY: Draft = { title: "", body: "", items: [], pinned: false, isPrivate: false, color: null, tags: [], noteDate: null, eventId: null };
+const EMPTY: Draft = { title: "", body: "", items: [], pinned: false, isPrivate: false, archived: false, color: null, tags: [], noteDate: null, eventId: null };
 
 export function NoteEditor({ id }: { id: string | null }) {
   const { data, error, mutate } = useSWR<NoteDto>(id && `/api/notes/${id}`, fetcher, {
@@ -151,6 +152,8 @@ function Editor({ id: initialId, note }: { id: string | null; note: NoteDto | nu
 
   return (
     <article className="mx-auto w-full max-w-3xl px-5 pt-3 pb-10 sm:px-8 sm:pt-6">
+      {/* On large screens the list next to the note already has the page title. */}
+      <h1 className="sr-only lg:hidden">{draft.title || "Note"}</h1>
       <div className="mb-2 flex items-center">
         <Link href="/notes" className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 font-semibold text-primary hover:bg-sunken lg:hidden">
           <ArrowLeft className="size-5" /> Notes
@@ -162,6 +165,17 @@ function Editor({ id: initialId, note }: { id: string | null; note: NoteDto | nu
         </p>
         <IconButton label={draft.pinned ? "Unpin" : "Pin"} aria-pressed={draft.pinned} disabled={!online} onClick={() => change({ pinned: !draft.pinned })} className={draft.pinned ? "text-primary" : ""}>
           <Pin className={clsx("size-5.5", draft.pinned && "fill-current")} />
+        </IconButton>
+        <IconButton
+          label={draft.archived ? "Take out of the archive" : "Archive"} disabled={!online || (!id && !draft.title && !draft.body)}
+          onClick={async () => {
+            const archived = !draft.archived;
+            change({ archived });
+            await flush();
+            ui.toast(archived ? "Note archived." : "Note is back in your list.", { action: { label: "Undo", run: () => { change({ archived: !archived }); void flush(); } } });
+          }}
+        >
+          {draft.archived ? <ArchiveRestore className="size-5.5" /> : <Archive className="size-5.5" />}
         </IconButton>
         <IconButton label="Delete note" disabled={!online} onClick={() => void remove()}><Trash2 className="size-5.5" /></IconButton>
       </div>

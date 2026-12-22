@@ -108,6 +108,43 @@ test("saves a note while typing, and finds it again", async ({}, info) => {
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 });
 
+test("archives a note, and brings a deleted note back", async ({}, info) => {
+  const title = `Gift list ${info.project.name}`;
+  const card = page.getByRole("link", { name: new RegExp(title) });
+  await page.goto("/notes");
+  await card.click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.getByText("Note archived.")).toBeVisible();
+  await page.goto("/notes");
+  await expect(page.getByLabel("Search notes")).toBeVisible();
+  await page.getByRole("radio", { name: "Archive" }).click();
+  await card.click();
+  await page.getByRole("button", { name: "Take out of the archive" }).click();
+  await expect(page.getByText("Note is back in your list.")).toBeVisible();
+  await page.getByRole("button", { name: "Delete note" }).click();
+  await page.getByRole("radio", { name: "Deleted" }).click();
+  await page.getByRole("button", { name: `Restore ${title}` }).click();
+  await page.getByRole("radio", { name: "Notes" }).click();
+  await expect(card).toBeVisible();
+});
+
+test("drags an event to another date with the mouse, and undoes it", async ({}, info) => {
+  test.skip(info.project.name !== "desktop", "Dragging needs a mouse");
+  await page.goto("/calendar");
+  const day = (date: string) => page.locator(`[data-current] [data-date="${date}"]`);
+  // Both dates are inside the six weeks on the screen.
+  const [from, to] = [inDays(8), inDays(9)];
+  if (!(await day(from).count()) || !(await day(to).count())) await page.getByRole("button", { name: "Next", exact: true }).click();
+  await day(from).getByText("বিয়ে desktop").hover();
+  await page.mouse.down();
+  await day(to).hover();
+  await page.mouse.up();
+  await expect(page.getByText(`Moved to ${shortDate(to)}. Its reminders moved too.`)).toBeVisible();
+  await expect(day(to).getByText("বিয়ে desktop")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(day(from).getByText("বিয়ে desktop")).toBeVisible();
+});
+
 test("answers in the chat, adds an event only after a tap, and explains the limit", async () => {
   await page.goto("/chat");
   await page.getByRole("button", { name: "Next event" }).click();

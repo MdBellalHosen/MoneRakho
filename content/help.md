@@ -31,7 +31,7 @@ Open the event and tap "Remind me again". Choose in 1 hour, this evening at 6:00
 Open Home and tap the bell to see what was sent, when, and whether anything failed.
 
 ## Weekly summary
-Every Sunday at 9:00 AM the app sends a summary of the week. If it does not arrive, notifications are not working, so check them before you miss something.
+Every Sunday at 9:00 AM the app sends a summary of the week. On the first Sunday of the month it also reminds you to download a backup. If it does not arrive, notifications are not working, so check them before you miss something.
 
 ## Repeating events
 In the event form, set "Repeat" to daily, weekly, monthly or yearly. You can also set an end date. A monthly event on the 31st uses the last day of shorter months. When you edit or delete a repeating event, the app asks if you mean only this one, or this one and all future ones.
@@ -44,6 +44,15 @@ The Calendar has Month, Week, Day and Agenda views. Swipe left or right, or use 
 
 ## Notes
 Open Notes and tap "New note". Notes save by themselves while you type. A note can have text, a checklist, tags and a colour. Tap the pin to keep a note at the top and on Home. Give a note a date to show it on the calendar, or link it to an event, for example a gift list for a wedding.
+
+## Archive a note
+Open the note and tap the box icon to archive it. Archived notes leave the list, Home, the calendar and the chat, but nothing is lost. Open Notes, then "Archive", to see them, and tap the box icon again to bring a note back.
+
+## Restore a deleted note
+Open Notes, then "Deleted", and tap "Restore". Deleted notes are kept for 30 days. "Delete forever" removes a note at once.
+
+## Move an event to another date
+On a computer, open the Month view and drag the event to another date. If the event repeats, only that date moves. Tap "Undo" to put it back. On the phone, open the event, tap "Edit" and change the date.
 
 ## Private notes
 Open a note and turn on "Private". The chat can never read a private note.
