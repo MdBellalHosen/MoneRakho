@@ -5,12 +5,17 @@ import { nextCookies } from "better-auth/next-js";
 import { APP_NAME } from "./config";
 import { db } from "./db";
 
+// Without its own secret, anyone could forge a login. So stop, except during the build.
+const building = process.env.NEXT_PHASE === "phase-production-build";
+const secret = process.env.BETTER_AUTH_SECRET || (building ? "only-used-while-building-the-app" : undefined);
+if (!secret) throw new Error("BETTER_AUTH_SECRET is missing. See README, section 3.");
+
 const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
 
 export const auth = betterAuth({
   appName: APP_NAME,
   baseURL,
-  secret: process.env.BETTER_AUTH_SECRET,
+  secret,
   database: prismaAdapter(db, { provider: "postgresql" }),
   // One admin, created with `npm run admin:create`. Nobody can sign up.
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },

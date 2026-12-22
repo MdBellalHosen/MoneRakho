@@ -2,7 +2,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "./generated/prisma/client";
 
 function createClient() {
-  const raw = process.env.DATABASE_URL;
+  // The build loads this file but never connects, so it works before the variables are set.
+  const building = process.env.NEXT_PHASE === "phase-production-build";
+  const raw = process.env.DATABASE_URL || (building ? "postgresql://localhost/build" : undefined);
   if (!raw) throw new Error("DATABASE_URL is missing. See README, section 3.");
 
   const url = new URL(raw);
@@ -26,7 +28,7 @@ function createClient() {
 
 const globalForDb = globalThis as unknown as { prisma?: PrismaClient };
 
-/** Created on first use, so a build without DATABASE_URL still works. */
+/** Created on first use. */
 export const db = new Proxy({} as PrismaClient, {
   get(_, key) {
     const client = (globalForDb.prisma ??= createClient());
