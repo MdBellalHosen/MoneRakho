@@ -67,7 +67,11 @@ export function TimeGrid({ days, today, events, notes, onDay, onStep }: {
     box.querySelector("[data-today]")?.scrollIntoView({ inline: "center", block: "nearest" });
   }, []);
 
-  const template = { gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(${single ? "0" : "5.5rem"}, 1fr))` };
+  // Header and hours are two grids. The same fixed minimum width keeps their columns in line.
+  const template = {
+    gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(0, 1fr))`,
+    minWidth: single ? undefined : `${3.25 + days.length * 5.5}rem`,
+  };
 
   return (
     <motion.div
@@ -77,7 +81,7 @@ export function TimeGrid({ days, today, events, notes, onDay, onStep }: {
         if (onStep && Math.abs(info.offset.x) > 70 && Math.abs(info.offset.x) > Math.abs(info.offset.y) * 2) onStep(info.offset.x < 0 ? 1 : -1);
       }}
     >
-      <div className="sticky top-0 z-20 grid w-max min-w-full border-b border-line bg-surface" style={template}>
+      <div className="sticky top-0 z-20 grid border-b border-line bg-surface" style={template}>
         <span className="sticky left-0 z-10 bg-surface" />
         {days.map((date) => {
           const allDay = events.filter((e) => e.date === date && !e.startTime);
@@ -100,7 +104,7 @@ export function TimeGrid({ days, today, events, notes, onDay, onStep }: {
         })}
       </div>
 
-      <div className="relative grid w-max min-w-full" style={{ ...template, height: 24 * HOUR }}>
+      <div className="relative grid" style={{ ...template, height: 24 * HOUR }}>
         <div className="sticky left-0 z-10 bg-surface">
           {Array.from({ length: 23 }, (_, i) => (
             <span key={i} className="tabular absolute right-2 -translate-y-1/2 text-xs text-muted" style={{ top: (i + 1) * HOUR }}>{displayTime(`${String(i + 1).padStart(2, "0")}:00`).replace(":00", "")}</span>
@@ -122,11 +126,11 @@ export function TimeGrid({ days, today, events, notes, onDay, onStep }: {
                 key={event.id}
                 type="button"
                 onClick={() => ui.openEvent(event.id, event.date)}
-                className="absolute overflow-hidden rounded-lg border-2 border-surface px-1.5 py-1 text-left"
+                className="absolute flex flex-col overflow-hidden rounded-lg border-2 border-surface px-1.5 py-1 text-left"
                 style={{ ...tint(event.category?.colorKey), top: (start / 60) * HOUR, height: ((Math.min(end, 1440) - start) / 60) * HOUR, left: `${(column / columns) * 100}%`, width: `${100 / columns}%` }}
               >
-                <span className="block truncate text-sm leading-tight font-semibold">{event.title}</span>
-                <span className="tabular block truncate text-xs">{displayTime(event.startTime!)}</span>
+                <span className="block shrink-0 truncate text-sm leading-tight font-semibold">{event.title}</span>
+                {end - start >= 45 && <span className="tabular block shrink-0 truncate text-xs">{displayTime(event.startTime!)}</span>}
               </button>
             ))}
             {date === now.date && (

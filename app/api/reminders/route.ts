@@ -6,7 +6,7 @@ import { withAuth } from "@/lib/session";
 export const GET = withAuth(async () => {
   const event = { deletedAt: null };
   const [upcoming, past] = await Promise.all([
-    db.reminder.findMany({ where: { status: "PENDING", event }, include: { event: true }, orderBy: { remindAt: "asc" }, take: 20 }),
+    db.reminder.findMany({ where: { status: "PENDING", event }, include: { event: true }, orderBy: { remindAt: "asc" }, take: 8 }),
     db.reminder.findMany({
       where: { status: { in: ["SENT", "FAILED", "SKIPPED"] }, event },
       include: { event: true },

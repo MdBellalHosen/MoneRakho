@@ -4,7 +4,7 @@ A personal calendar that reminds me 1 to 2 days before an event, on my iPhone. I
 
 It is a website that installs on the iPhone home screen and works like an app. One admin, no sign-up, hosted on Vercel.
 
-> **Status: planning.** There is no code yet. This README describes the setup the finished project must support. The full specification is in [PRD.md](./PRD.md).
+> **Status: built, not yet live.** All features are written and tested on a computer. Still to do: deploy, add real keys, and test on a real iPhone. The full specification is in [PRD.md](./PRD.md).
 
 ## Features
 
@@ -17,7 +17,7 @@ It is a website that installs on the iPhone home screen and works like an app. O
 
 ## Stack
 
-Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Motion, PostgreSQL on Supabase, Prisma, Better Auth, Web Push, Vercel Schedules, Supabase Cron, Resend, Gemini API.
+Next.js 16 (App Router), TypeScript, Tailwind CSS, Radix UI, Motion, PostgreSQL on Supabase, Prisma, Better Auth, Web Push, Vercel Schedules, Supabase Cron, Resend, Gemini API.
 
 Everything fits in free plans for one person.
 
@@ -39,7 +39,7 @@ A reminder set for 9:00 AM normally arrives between 9:00 and 9:15, because Verce
 
 ## 1. Before you start
 
-You need Node.js 20.9 or newer, Git, and free accounts on:
+You need Node.js 22.12 or newer, Git, and free accounts on:
 
 | Service | Used for | What you take from it |
 |---|---|---|
@@ -58,7 +58,7 @@ cd YOUR-REPO
 npm install
 cp .env.example .env
 npm run keys:generate   # prints VAPID keys and random secrets for .env
-npm run db:migrate
+npm run db:deploy       # creates the tables
 npm run admin:create    # asks for your email and password
 npm run dev
 ```
@@ -86,6 +86,7 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 | `GEMINI_API_KEY` | Google AI Studio | Yes |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | No |
 | `APP_TIMEZONE` | `Asia/Dhaka` | No |
+| `DATABASE_CA_CERT` | Optional. Supabase CA certificate, to also verify the database server. The connection is encrypted either way | No |
 
 - Never commit `.env`. Only `.env.example`, with empty values, goes to GitHub.
 - Do not change the VAPID keys after launch. If they change, turn notifications on again on every device.
@@ -99,12 +100,14 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 | `npm run build` | Production build |
 | `npm run lint` | Check code style |
 | `npm run typecheck` | Check types |
-| `npm test` | Unit tests, including reminder date rules |
-| `npm run test:e2e` | Browser tests |
+| `npm test` | Tests for dates and rules. With `TEST_DATABASE_URL` also the sending engine |
+| `npm run test:e2e` | Browser tests at phone and desktop size. Needs `npm run build` and `TEST_DATABASE_URL` |
 | `npm run db:migrate` | Create and apply migrations during development |
 | `npm run db:deploy` | Apply existing migrations to the live database |
 | `npm run admin:create` | Create the admin or reset the password |
 | `npm run keys:generate` | Print new VAPID keys and secrets |
+
+`TEST_DATABASE_URL` must be a **separate, empty** PostgreSQL database with the migrations applied. The tests delete everything in it. Never use the live database.
 
 ---
 
@@ -114,7 +117,7 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 2. In Vercel, choose **Add New → Project** and import the repo.
 3. Add every variable from section 3, then deploy.
 4. Copy the live URL into `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL`, then deploy again.
-5. Run `npm run db:deploy` and `npm run admin:create` with the live database in `.env`.
+5. Run `npm run db:deploy` and `npm run admin:create` with the live database in `.env`. If you already did this in section 2 with the same database, skip it.
 
 ### Main schedule
 
@@ -213,17 +216,19 @@ Do this once after every big change:
 ```text
 ├── app/
 │   ├── (auth)/login/
-│   ├── (app)/                 # home, calendar, events, notes, chat, settings
+│   ├── (app)/                 # home, calendar, events, notes, chat, notifications, settings
 │   ├── api/                   # events, notes, push, chat, export, cron/reminders
 │   └── manifest.ts            # makes the site installable
-├── components/                # ui, calendar, events, notes, chat
+├── components/                # ui, calendar, events, notes, chat, home, settings
 ├── content/help.md            # what the chat knows about using the app
 ├── lib/
-│   ├── reminders/             # date rules, claiming, sending
+│   ├── dates.ts  recurrence.ts
+│   ├── reminders/             # rules, sync (creates rows), run (sends them)
+│   ├── client/                # browser helpers
 │   ├── push/  email/  ai/
 │   ├── auth.ts
 │   └── db.ts
-├── prisma/schema.prisma
+├── prisma/                    # schema and migrations
 ├── public/                    # icons, sw.js
 ├── scripts/                   # admin:create, keys:generate
 ├── tests/
@@ -233,16 +238,15 @@ Do this once after every big change:
 └── README.md
 ```
 
-## Building this project
-
-Build in the phase order from [section 8 of the PRD](./PRD.md#8-build-plan) and finish each "Done when" before the next phase. Notifications come in Phase 2, before the calendar, because everything depends on them.
+## Working on the code
 
 Rules for anyone, or any AI tool, writing code here:
 
 - Read `PRD.md` first. If the code and the PRD disagree, ask.
 - Use the newest patch of Next.js 16, because security fixes come out often.
 - Never send a reminder without claiming its row first (PRD 6.2). This is what prevents duplicates.
-- Write tests for date rules before the code: month end, 29 February, repeat, time zone.
+- Add a test for every change to date rules: month end, 29 February, repeat, time zone.
+- Every new table needs `ENABLE ROW LEVEL SECURITY` in its migration, like in the first one.
 - Keep every secret on the server.
 
 ## Privacy
