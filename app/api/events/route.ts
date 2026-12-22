@@ -20,7 +20,7 @@ export const GET = withAuth(async (request) => {
   const [events, notes] = await Promise.all([
     listOccurrences(from, to),
     db.note.findMany({
-      where: { deletedAt: null, noteDate: { gte: from, lte: to } },
+      where: { deletedAt: null, archivedAt: null, noteDate: { gte: from, lte: to } },
       select: { id: true, title: true, noteDate: true },
       orderBy: { updatedAt: "desc" },
     }),

@@ -1,4 +1,4 @@
-import { addDays, displayTime, localNow, shortDate, startOfWeek, toInstant, weekday } from "../dates";
+import { addDays, displayTime, localNow, parts, shortDate, startOfWeek, toInstant, weekday } from "../dates";
 import { db } from "../db";
 import { emailConfigured, sendEmail } from "../email/send";
 import { sendPushToAll } from "../push/send";
@@ -185,10 +185,13 @@ async function sendWeeklySummary(settings: AppSettings, now: Date, senders: Send
   const lines = items.map(({ date, e }) => `${shortDate(date)}${e.startTime ? `, ${displayTime(e.startTime)}` : ""}: ${e.title}`);
   const body = count === 0 ? "Your notifications are working." : lines.slice(0, 3).join("\n") + (count > 3 ? `\nand ${count - 3} more` : "");
 
-  const push = await senders.push({ title, body, path: "/" }, DAY_SECONDS / 2);
+  // The free database has no automatic backup, so ask for one on the first Sunday of the month.
+  const backup = parts(today).day <= 7 ? ["Monthly backup: open Settings, Your data, and download a copy."] : [];
+
+  const push = await senders.push({ title, body: [body, ...backup].join("\n"), path: backup.length ? "/settings#data" : "/" }, DAY_SECONDS / 2);
   const emailError =
     settings.emailMode === "ALWAYS" || push.accepted === 0
-      ? await senders.email({ subject: title, lines: count ? lines : [body], path: "/", button: "Open MoneRakho", key: `week-${weekStart}` })
+      ? await senders.email({ subject: title, lines: [...(count ? lines : [body]), ...backup], path: "/", button: "Open MoneRakho", key: `week-${weekStart}` })
       : "not needed";
   // Nothing got through: remove the row so the next check tries again.
   if (push.accepted === 0 && emailError) await db.weeklySummary.delete({ where: { weekStart } });

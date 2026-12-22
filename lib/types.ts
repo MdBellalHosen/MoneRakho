@@ -57,6 +57,7 @@ export interface NoteSummaryDto {
   color: ColorKey | null;
   tags: string[];
   isPrivate: boolean;
+  archived: boolean;
   itemsDone: number;
   itemsTotal: number;
   updatedAt: string;

@@ -201,6 +201,42 @@ describe.skipIf(!url)("reminder engine", () => {
     expect(s.push.mock.calls.at(-1)![0].title).toBe("1 event this week");
   });
 
+  it("moves a dragged event with its reminders, and only one date of a repeating event", async () => {
+    const { id } = await events.createEvent(input());
+    expect(await events.moveEvent(id, "2026-12-30", "2027-01-08")).toEqual({ id, date: "2027-01-08", split: false });
+    expect(await pending(id)).toEqual(["2027-01-06T03:00:00.000Z", "2027-01-07T03:00:00.000Z"]);
+
+    const weekly = await events.createEvent(input({ title: "Class", startDate: "2026-12-23", repeat: "WEEKLY", reminders: [days(1)] }));
+    const moved = await events.moveEvent(weekly.id, "2026-12-30", "2026-12-31");
+    expect(moved.split).toBe(true);
+    const list = (await events.listOccurrences("2026-12-22", "2027-01-06")).filter((o) => o.title === "Class");
+    expect(list.map((o) => o.date)).toEqual(["2026-12-23", "2026-12-31", "2027-01-06"]);
+    expect(await pending(moved.id)).toEqual(["2026-12-30T03:00:00.000Z"]);
+  });
+
+  it("reminds about a backup on the first Sunday of the month only", async () => {
+    const s = senders();
+    await runReminders("test", dhaka("2026-12-27", "09:00"), s);
+    await runReminders("test", dhaka("2027-01-03", "09:00"), s);
+    expect(s.push.mock.calls.map(([c]) => c.body.includes("Monthly backup"))).toEqual([false, true]);
+  });
+
+  it("keeps archived and deleted notes out of every list, and restores them", async () => {
+    const { id } = await notes.createNote({ title: "Old list", noteDate: "2026-12-24" });
+    const titles = async (view: "active" | "archive" | "deleted") => (await notes.findNotes({ view })).map((n) => n.title);
+    await notes.updateNote(id, { archived: true });
+    expect([await titles("active"), await titles("archive")]).toEqual([[], ["Old list"]]);
+    await expect(notes.deleteNoteForever(id)).rejects.toThrow("no longer exists");
+    await notes.updateNote(id, { archived: false });
+    await notes.deleteNote(id);
+    expect([await titles("active"), await titles("deleted")]).toEqual([[], ["Old list"]]);
+    await notes.restoreNote(id);
+    expect(await titles("active")).toEqual(["Old list"]);
+    await notes.deleteNote(id);
+    await notes.deleteNoteForever(id);
+    expect(await titles("deleted")).toEqual([]);
+  });
+
   it("chat tools never return private notes, or any note while access is off", async () => {
     await notes.createNote({ title: "Gift list", items: [{ text: "Watch", done: false }] });
     await notes.createNote({ title: "Diary", body: "secret words", isPrivate: true });

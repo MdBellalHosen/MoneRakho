@@ -87,12 +87,18 @@ export const notePatch = z.object({
   noteDate: localDate.nullish(),
   eventId: z.string().nullish(),
   isPrivate: z.boolean().optional(),
+  archived: z.boolean().optional(),
   items: z
     .array(z.object({ text: z.string().max(500), done: z.boolean() }))
     .max(200)
     .optional(),
 });
 export type NotePatch = z.infer<typeof notePatch>;
+
+export const noteView = z.enum(["active", "archive", "deleted"]);
+export type NoteView = z.infer<typeof noteView>;
+
+export const moveInput = z.object({ date: localDate, to: localDate });
 
 export const settingsPatch = z.object({
   defaultReminderTime: quarterHour.optional(),

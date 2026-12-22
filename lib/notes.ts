@@ -3,7 +3,7 @@ import { db } from "./db";
 import type { Prisma } from "./generated/prisma/client";
 import { ApiError } from "./http";
 import { nextOccurrence } from "./recurrence";
-import type { NotePatch } from "./schemas";
+import type { NotePatch, NoteView } from "./schemas";
 import type { NoteDto, NoteSummaryDto } from "./types";
 
 export const noteInclude = { items: { orderBy: { order: "asc" } } } satisfies Prisma.NoteInclude;
@@ -19,6 +19,7 @@ export function toNoteSummary(n: LoadedNote): NoteSummaryDto {
     color: n.color as ColorKey | null,
     tags: n.tags,
     isPrivate: n.isPrivate,
+    archived: n.archivedAt !== null,
     itemsDone: n.items.filter((i) => i.done).length,
     itemsTotal: n.items.length,
     updatedAt: n.updatedAt.toISOString(),
@@ -29,13 +30,15 @@ export interface NoteFilter {
   text?: string;
   /** The chat passes false, so private notes never leave the database. */
   includePrivate?: boolean;
+  /** Archived and deleted notes stay out of every other list. */
+  view?: NoteView;
   take?: number;
 }
 
-const noteWhere = ({ text, includePrivate = true }: NoteFilter): Prisma.NoteWhereInput => {
+const noteWhere = ({ text, includePrivate = true, view = "active" }: NoteFilter): Prisma.NoteWhereInput => {
   const contains = text ? { contains: text, mode: "insensitive" as const } : undefined;
   return {
-    deletedAt: null,
+    ...(view === "deleted" ? { deletedAt: { not: null } } : { deletedAt: null, archivedAt: view === "archive" ? { not: null } : null }),
     ...(includePrivate ? {} : { isPrivate: false }),
     ...(contains
       ? { OR: [{ title: contains }, { body: contains }, { items: { some: { text: contains } } }, { tags: { has: text!.toLowerCase() } }] }
@@ -47,7 +50,7 @@ export const findNotes = (filter: NoteFilter = {}) =>
   db.note.findMany({
     where: noteWhere(filter),
     include: noteInclude,
-    orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
+    orderBy: filter.view === "deleted" ? { deletedAt: "desc" } : [{ pinned: "desc" }, { updatedAt: "desc" }],
     take: filter.take ?? 500,
   });
 
@@ -93,8 +96,9 @@ export async function updateNote(id: string, input: NotePatch) {
   });
 }
 
-const clean = (input: NotePatch) => ({
+const clean = ({ archived, ...input }: NotePatch) => ({
   ...input,
+  ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }),
   ...(input.tags ? { tags: [...new Set(input.tags.map((t) => t.toLowerCase()))] } : {}),
 });
 const ordered = (items: { text: string; done: boolean }[]) => items.map((i, order) => ({ ...i, order }));
@@ -106,6 +110,12 @@ async function checkEvent(eventId?: string | null) {
 
 export async function deleteNote(id: string) {
   const { count } = await db.note.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: new Date() } });
+  if (count === 0) throw new ApiError(404, "This note no longer exists");
+}
+
+/** Only for notes that were already deleted, so one wrong tap can never destroy a note. */
+export async function deleteNoteForever(id: string) {
+  const { count } = await db.note.deleteMany({ where: { id, deletedAt: { not: null } } });
   if (count === 0) throw new ApiError(404, "This note no longer exists");
 }
 
