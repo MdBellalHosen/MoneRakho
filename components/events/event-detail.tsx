@@ -1,0 +1,169 @@
+"use client";
+
+import { AlarmClock, Copy, MapPin, Pencil, Repeat, Trash2 } from "lucide-react";
+import { useState } from "react";
+import useSWR from "swr";
+import { fetcher, messageOf, request } from "@/lib/client/api";
+import { useNow, useOnline, useRefresh, useSettings } from "@/lib/client/hooks";
+import { addDays, displayTime, localNow, longDate, relativeDay, shortDate, toInstant } from "@/lib/dates";
+import { describeInstant, usefulUntil } from "@/lib/reminders/rules";
+import type { DeleteResult, EventDetailDto } from "@/lib/types";
+import { CategoryIcon, colorVar } from "../category";
+import { Thread } from "../thread";
+import { Button } from "../ui/button";
+import { LoadError } from "../ui/controls";
+import { Menu } from "../ui/menu";
+import { useUi } from "../ui-provider";
+import { NoteRow } from "./day-list";
+import { timeLabel } from "./event-row";
+
+const REPEAT_TEXT = { NONE: "", DAILY: "Every day", WEEKLY: "Every week", MONTHLY: "Every month", YEARLY: "Every year" };
+
+/** Shown in a sheet inside the app, and as a page when a notification is tapped. */
+export function EventDetail({ id, date, onGone }: { id: string; date?: string; onGone: () => void }) {
+  const ui = useUi();
+  const online = useOnline();
+  const refresh = useRefresh();
+  const now = useNow();
+  const { data: settings } = useSettings();
+  const { data: event, error, mutate } = useSWR<EventDetailDto>(`/api/events/${id}${date ? `?date=${date}` : ""}`, fetcher);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (error && !event) return <LoadError error={error} onRetry={() => void mutate()} />;
+  if (!event || !settings)
+    return (
+      <div className="space-y-3 pb-4" aria-label="Loading">
+        <div className="skeleton h-9 w-2/3" />
+        <div className="skeleton h-5 w-1/2" />
+        <div className="skeleton mt-6 h-16 w-full" />
+      </div>
+    );
+
+  const tz = settings.timezone;
+  const today = localNow(now, tz).date;
+  const until = usefulUntil(event, event.date, tz);
+  const upcoming = until > now;
+  const snoozes = [
+    { label: "In 1 hour", option: "hour", at: new Date(now.getTime() + 3_600_000) },
+    { label: "This evening", option: "evening", at: toInstant(today, "18:00", tz) },
+    { label: "Tomorrow morning", option: "tomorrow", at: toInstant(addDays(today, 1), settings.defaultReminderTime, tz) },
+  ];
+
+  async function remove(scope: "one" | "future") {
+    if (!event) return;
+    setBusy(true);
+    try {
+      const { undo } = await request<DeleteResult>(`/api/events/${event.id}?scope=${scope}&date=${event.date}`, "DELETE");
+      onGone();
+      await refresh();
+      ui.toast("Event deleted.", {
+        action: {
+          label: "Undo",
+          run: () =>
+            void request(`/api/events/${event.id}/restore`, "POST", undo)
+              .then(refresh)
+              .then(() => ui.toast("Event restored."))
+              .catch((e) => ui.toast(messageOf(e), { tone: "error" })),
+        },
+      });
+    } catch (e) {
+      ui.toast(messageOf(e), { tone: "error" });
+      setBusy(false);
+    }
+  }
+
+  async function snooze(option: string) {
+    try {
+      const { at } = await request<{ at: string }>("/api/reminders/snooze", "POST", { eventId: id, date: event!.date, option });
+      await Promise.all([mutate(), refresh()]);
+      ui.toast(`You'll be reminded again ${describeInstant(new Date(at), tz)}.`);
+    } catch (e) {
+      ui.toast(messageOf(e), { tone: "error" });
+    }
+  }
+
+  return (
+    <article>
+      <h1 className="text-title font-bold wrap-anywhere">{event.title}</h1>
+      <p className="mt-1.5 text-base">
+        {longDate(event.date)}, <span className="font-semibold">{relativeDay(event.date, today)}</span>
+      </p>
+      <p className="tabular text-base text-muted">{timeLabel(event)}</p>
+
+      <div className="mt-6">
+        <Thread date={event.date} startTime={event.startTime} reminders={event.reminders} timezone={tz} now={now} />
+        {event.reminders.length === 0 && upcoming && <p className="mt-3 text-base text-muted">No reminder is set for this event.</p>}
+      </div>
+
+      <dl className="mt-6 space-y-2.5 text-base">
+        {event.location && <Row icon={<MapPin className="size-5" />} label="Place">{event.location}</Row>}
+        {event.repeat !== "NONE" && (
+          <Row icon={<Repeat className="size-5" />} label="Repeat">
+            {REPEAT_TEXT[event.repeat]}{event.repeatUntil && `, until ${shortDate(event.repeatUntil)}`}
+          </Row>
+        )}
+        {event.category && (
+          <Row icon={<CategoryIcon category={event.category} />} label="Category">
+            <span style={{ color: colorVar(event.category.colorKey) }}>{event.category.name}</span>
+          </Row>
+        )}
+      </dl>
+      {event.description && <p className="mt-4 max-w-prose text-base wrap-anywhere whitespace-pre-wrap">{event.description}</p>}
+
+      {event.notes.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-sm font-medium text-muted">Linked notes</h2>
+          {event.notes.map((n) => <NoteRow key={n.id} note={n} />)}
+        </section>
+      )}
+
+      {confirming ? (
+        <div role="alertdialog" aria-label="Delete this event?" className="mt-7 rounded-2xl bg-bg p-4">
+          <p className="text-base font-semibold">{event.repeat === "NONE" ? "Delete this event?" : "This event repeats. What do you want to delete?"}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {event.repeat !== "NONE" && <Button variant="danger" disabled={busy} onClick={() => void remove("one")}>This one only</Button>}
+            <Button variant="danger" disabled={busy} onClick={() => void remove("future")}>
+              {event.repeat === "NONE" ? "Delete event" : event.isFirst ? "All of them" : "This and all future"}
+            </Button>
+            <Button variant="plain" onClick={() => setConfirming(false)}>Keep it</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-7 flex flex-wrap gap-2">
+          <Button variant="primary" disabled={!online} onClick={() => ui.editEvent(event)}><Pencil className="size-4.5" /> Edit</Button>
+          {upcoming && (
+            <Menu
+              trigger={<Button disabled={!online}><AlarmClock className="size-4.5" /> Remind me again</Button>}
+              items={snoozes.map((s) => ({
+                label: s.label,
+                hint: s.at <= now ? "Already passed" : s.at >= until ? "After the event starts" : displayTime(localNow(s.at, tz).time),
+                disabled: s.at <= now || s.at >= until,
+                onSelect: () => void snooze(s.option),
+              }))}
+            />
+          )}
+          <Button
+            disabled={!online}
+            onClick={() => ui.newEvent({
+              title: event.title, description: event.description, location: event.location, categoryId: event.category?.id ?? null,
+              allDay: event.allDay, startTime: event.startTime, endTime: event.endTime, startDate: event.date < today ? today : event.date, reminders: event.rules,
+            })}
+          >
+            <Copy className="size-4.5" /> Duplicate
+          </Button>
+          <Button variant="danger" disabled={!online} onClick={() => setConfirming(true)}><Trash2 className="size-4.5" /> Delete</Button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Row({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <dt className="mt-0.5 shrink-0 text-muted">{icon}<span className="sr-only">{label}</span></dt>
+      <dd className="min-w-0 wrap-anywhere">{children}</dd>
+    </div>
+  );
+}
