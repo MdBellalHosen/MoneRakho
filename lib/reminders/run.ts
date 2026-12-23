@@ -1,3 +1,4 @@
+import { hasRecentBackup, sendWeeklyBackup } from "../weekly-backup";
 import { addDays, displayTime, localNow, parts, shortDate, startOfWeek, toInstant, weekday } from "../dates";
 import { db } from "../db";
 import { emailConfigured, sendEmail } from "../email/send";
@@ -47,6 +48,7 @@ export async function runReminders(source: string, now = new Date(), senders = r
     }
     await extendRepeatingEvents(db, clockFrom(settings), now);
     await sendWeeklySummary(settings, now, senders);
+    await sendWeeklyBackup(settings, now, senders.email);
     if (now.getUTCMinutes() < 15) await cleanUp(now);
   } catch (e) {
     error = (e as Error).message;
@@ -185,8 +187,8 @@ async function sendWeeklySummary(settings: AppSettings, now: Date, senders: Send
   const lines = items.map(({ date, e }) => `${shortDate(date)}${e.startTime ? `, ${displayTime(e.startTime)}` : ""}: ${e.title}`);
   const body = count === 0 ? "Your notifications are working." : lines.slice(0, 3).join("\n") + (count > 3 ? `\nand ${count - 3} more` : "");
 
-  // The free database has no automatic backup, so ask for one on the first Sunday of the month.
-  const backup = parts(today).day <= 7 ? ["Monthly backup: open Settings, Your data, and download a copy."] : [];
+  // Without a weekly copy by email nothing is backed up, so ask for one on the first Sunday of the month.
+  const backup = parts(today).day <= 7 && !hasRecentBackup(settings, now) ? ["Monthly backup: open Settings, Your data, and download a copy."] : [];
 
   const push = await senders.push({ title, body: [body, ...backup].join("\n"), path: backup.length ? "/settings#data" : "/" }, DAY_SECONDS / 2);
   const emailError =

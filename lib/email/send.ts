@@ -9,6 +9,7 @@ export interface EmailContent {
   button: string;
   /** Same key = Resend sends it only once, even if we ask twice. */
   key: string;
+  attachment?: { filename: string; text: string };
 }
 
 export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.REMINDER_EMAIL_TO);
@@ -16,7 +17,7 @@ export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && proce
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-export function renderEmail({ subject, lines, path, button }: Omit<EmailContent, "key">) {
+export function renderEmail({ subject, lines, path, button }: Omit<EmailContent, "key" | "attachment">) {
   const url = `${appUrl()}${path}`;
   const html = `<!doctype html><html><body style="margin:0;background:#F5F7F6;padding:24px;font-family:-apple-system,'Segoe UI',Roboto,'Noto Sans Bengali',sans-serif;color:#14201C">
 <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
@@ -38,6 +39,9 @@ export async function sendEmail(content: EmailContent): Promise<string | null> {
         to: process.env.REMINDER_EMAIL_TO!,
         subject: content.subject,
         ...renderEmail(content),
+        ...(content.attachment && {
+          attachments: [{ filename: content.attachment.filename, content: Buffer.from(content.attachment.text).toString("base64") }],
+        }),
       },
       { idempotencyKey: content.key },
     );

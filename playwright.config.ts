@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Runs the production build against an empty test database:
  *   npm run build && TEST_DATABASE_URL=postgresql://… npm run test:e2e
- * Gemini is replaced by a small local server, so no key and no internet are needed.
+ * Gemini and Resend are replaced by a small local server, so no key and no internet are needed.
  */
 if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to an empty test database with migrations applied");
 
@@ -35,7 +35,9 @@ export default defineConfig({
       CRON_SECRET,
       GEMINI_API_KEY: "test",
       GEMINI_BASE_URL: "http://localhost:3199",
-      RESEND_API_KEY: "",
+      RESEND_API_KEY: "test",
+      RESEND_BASE_URL: "http://localhost:3199",
+      REMINDER_EMAIL_TO: ADMIN.email,
     },
   },
 });

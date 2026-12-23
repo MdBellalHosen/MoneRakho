@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COLOR_KEYS, ICON_KEYS } from "./categories";
+import { localNow } from "./dates";
 import { db, type Tx } from "./db";
 import { ApiError } from "./http";
 import { createReminders, toRuleInput } from "./reminders/sync";
@@ -19,9 +20,17 @@ export async function exportData() {
     }),
     db.note.findMany({ where: { deletedAt: null }, include: { items: { orderBy: { order: "asc" } } }, orderBy: { createdAt: "asc" } }),
   ]);
-  const { id: _, remindersSeenAt: __, updatedAt: ___, ...plain } = settings;
-  return { exportedAt: new Date(), settings: plain, categories, events, notes };
+  const { timezone, defaultReminderTime, defaultReminders, emailMode, weekStart, chatCanReadNotes, weeklyBackup } = settings;
+  return {
+    exportedAt: new Date(),
+    settings: { timezone, defaultReminderTime, defaultReminders, emailMode, weekStart, chatCanReadNotes, weeklyBackup },
+    categories,
+    events,
+    notes,
+  };
 }
+
+export const copyName = (now: Date, timezone: string, format = "json") => `monerakho-${localNow(now, timezone).date}.${format}`;
 
 // ───────────── Reading a copy ─────────────
 

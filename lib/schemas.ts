@@ -106,6 +106,7 @@ export const settingsPatch = z.object({
   emailMode: z.enum(["ALWAYS", "ON_FAILURE"]).optional(),
   weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]).optional(),
   chatCanReadNotes: z.boolean().optional(),
+  weeklyBackup: z.boolean().optional(),
 });
 
 export const categoryInput = z.object({

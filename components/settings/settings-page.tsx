@@ -15,6 +15,7 @@ import { CategoriesEditor } from "./categories-editor";
 import { NotificationSettings } from "./notification-settings";
 import { RestoreCopy } from "./restore-copy";
 import { SecuritySettings } from "./security-settings";
+import { WeeklyBackup } from "./weekly-backup";
 
 export function SettingsPage() {
   const ui = useUi();
@@ -77,7 +78,8 @@ export function SettingsPage() {
           />
         </Section>
 
-        <Section id="data" title="Your data" text="Download a copy now and then. The free database has no automatic backup. Keep the file private, because your notes are in it.">
+        <Section id="data" title="Your data" text="The free database keeps no backup, so keep your own. The file is private, because it contains your notes.">
+          <WeeklyBackup settings={settings} onChanged={() => mutate()} />
           <div className="flex flex-wrap gap-2 pt-1">
             <a href="/api/export?format=json" download className={buttonClass("soft")}><Download className="size-5" /> Everything (JSON)</a>
             <a href="/api/export?format=ics" download className={buttonClass("soft")}><Download className="size-5" /> Events (.ics)</a>

@@ -113,6 +113,12 @@ model Settings {
   weekStart           Int       @default(0)
   chatCanReadNotes    Boolean   @default(false)
   remindersSeenAt     DateTime  @default(now())
+  /// Emails a copy of everything every Sunday
+  weeklyBackup        Boolean   @default(false)
+  backupSentAt        DateTime? @db.Timestamptz(3)
+  backupTriedAt       DateTime? @db.Timestamptz(3)
+  /// Why the last try failed. Null when it worked
+  backupError         String?
   updatedAt           DateTime  @updatedAt
 }
 

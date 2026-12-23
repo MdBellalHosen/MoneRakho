@@ -3,23 +3,30 @@ import { createServer } from "node:http";
 import pg from "pg";
 import { ADMIN } from "../../playwright.config";
 
-/** Empties the test database, creates the admin and starts a stand-in for Gemini. */
+/** Empties the test database, creates the admin and starts a stand-in for Gemini and Resend. */
 export default async function setup() {
   const connectionString = process.env.TEST_DATABASE_URL!;
   const client = new pg.Client({ connectionString });
   await client.connect();
   await client.query(`TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","ChecklistItem","CronRun","WeeklySummary","ChatMessage","PushDevice","user","rateLimit" CASCADE`);
-  await client.query(`UPDATE "Settings" SET "chatCanReadNotes" = false, "emailMode" = 'ALWAYS', "weekStart" = 0, "defaultReminderTime" = '09:00'`);
+  await client.query(`UPDATE "Settings" SET "chatCanReadNotes" = false, "emailMode" = 'ALWAYS', "weekStart" = 0, "weeklyBackup" = false, "backupSentAt" = NULL, "backupTriedAt" = NULL, "backupError" = NULL, "defaultReminderTime" = '09:00'`);
   await client.end();
   execFileSync("npx", ["tsx", "scripts/admin-create.ts"], {
     env: { ...process.env, DATABASE_URL: connectionString, ADMIN_EMAIL: ADMIN.email, ADMIN_PASSWORD: ADMIN.password },
   });
 
   // First answer: ask for a tool. Second answer: repeat what the tool returned.
+  let lastEmail = "{}";
   const gemini = createServer((request, response) => {
     let body = "";
     request.on("data", (chunk) => (body += chunk));
     request.on("end", () => {
+      if (request.url === "/emails") {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        if (request.method === "GET") return response.end(lastEmail);
+        lastEmail = body;
+        return response.end(JSON.stringify({ id: "email_1" }));
+      }
       const { input, store } = JSON.parse(body);
       const last = input.at(-1);
       const question = last.type === "user_input" ? last.content[0].text : "";
