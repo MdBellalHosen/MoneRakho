@@ -108,6 +108,9 @@ export function localNow(now: Date, timezone: string): { date: LocalDate; time: 
 
 export const monthName = (date: LocalDate) => MONTHS[parts(date).month - 1];
 export const weekdayName = (date: LocalDate) => WEEKDAYS[weekday(date)];
+/** "Monday and Thursday" */
+export const listWeekdays = (days: number[]) =>
+  new Intl.ListFormat("en-GB").format(days.map((d) => WEEKDAYS[d]));
 
 /** "Wed 30 Dec" */
 export function shortDate(date: LocalDate): string {

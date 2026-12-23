@@ -101,7 +101,7 @@ Fields:
 | Date | Required, already filled with the tapped date |
 | All day / time | All day by default. If timed, a start time is required and an end time is optional |
 | Category | Personal, Family, Work, Study, Health, Bills. Sets the colour. Can be edited in Settings |
-| Repeat | Never, daily, weekly, monthly, yearly, with an optional end date |
+| Repeat | Never, daily, weekly (on one or several weekdays), monthly, yearly, with an optional end date |
 | Reminders | 2 days before and 1 day before at 9:00 AM are already switched on |
 | Location, description | Optional |
 
@@ -113,6 +113,7 @@ Rules:
 - **EVT-4 (P0)** Editing or deleting a repeating event asks: this one only, or all future ones.
 - **EVT-5 (P1)** A monthly event on the 31st uses the last day in shorter months. A yearly event on 29 February uses 28 February in normal years.
 - **EVT-6 (P1)** Duplicate an event to another date.
+- **EVT-7 (P1)** A date or time written in the title (Bangla, Banglish or English) is offered as a button. Nothing changes without a tap, and no AI or internet is used.
 
 ### 4.3 Reminders and notifications
 
@@ -128,7 +129,7 @@ This is the core of the app. Section 6 explains how it works technically.
 | REM-6 | Tapping the notification opens that event | P0 |
 | REM-7 | "Send test notification" button in Settings | P0 |
 | REM-8 | Every reminder also goes to my email. Settings can change this to "only if push fails" | P0 |
-| REM-9 | Snooze from the event page: 1 hour, this evening, tomorrow morning | P1 |
+| REM-9 | Snooze from the event page: 1 hour, this evening, tomorrow morning, or a chosen date and time | P1 |
 | REM-10 | Notification list inside the app, showing what was sent, when, and whether it failed | P1 |
 | REM-11 | Weekly summary every Sunday at 9:00 AM: "3 events this week" | P1 |
 | REM-12 | App icon badge with the number of unread reminders | P2 |
@@ -376,7 +377,7 @@ Checked on 22 December 2026. Check again before launch.
 | `User`, `Session`, `Account` | Created by Better Auth |
 | `Settings` | `timezone` (Asia/Dhaka), `defaultReminderTime` (09:00), `defaultReminders`, `emailMode`, `weekStart`, `theme`, `chatCanReadNotes` |
 | `Category` | `name`, `colorKey`, `icon`, `order` |
-| `Event` | `title`, `description`, `location`, `categoryId`, `allDay`, `startDate`, `startTime`, `endTime`, `repeat`, `repeatUntil`, `untilDone`, `deletedAt` |
+| `Event` | `title`, `description`, `location`, `categoryId`, `allDay`, `startDate`, `startTime`, `endTime`, `repeat`, `repeatDays`, `repeatUntil`, `untilDone`, `deletedAt` |
 | `EventDone` | `eventId`, `occurrenceDate`, `doneAt`. A date that is done |
 | `EventException` | `eventId`, `occurrenceDate`. A date removed from a repeating event. "Change this one only" removes the date and creates a separate event |
 | `ReminderRule` | `eventId`, `daysBefore` + `timeOfDay`, or `minutesBefore` |

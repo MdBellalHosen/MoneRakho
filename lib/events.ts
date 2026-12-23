@@ -26,6 +26,7 @@ export function toOccurrence(e: ListedEvent, date: LocalDate): OccurrenceDto {
     endTime: e.endTime,
     location: e.location,
     repeat: e.repeat,
+    repeatDays: e.repeatDays ?? [],
     category: e.category && (({ id, name, colorKey, icon }) => ({ id, name, colorKey, icon }) as CategoryDto)(e.category),
     done: e.done.some((d) => d.occurrenceDate === date),
     untilDone: e.untilDone,
@@ -203,7 +204,7 @@ export async function updateEvent(id: string, scope: "one" | "future", date: Loc
       await tx.eventException.create({ data: { eventId: id, occurrenceDate: date } });
       const single = await tx.event.create({
         data: {
-          ...eventData({ ...input, repeat: "NONE", repeatUntil: null }),
+          ...eventData({ ...input, repeat: "NONE", repeatUntil: null, repeatDays: [] }),
           rules: { create: ruleData(input.reminders) },
         },
       });
@@ -253,7 +254,7 @@ export async function moveEvent(id: string, date: LocalDate, to: LocalDate) {
   const { title, description, location, categoryId, allDay, startTime, endTime, untilDone } = event;
   const moved = await updateEvent(id, "one", date, {
     title, description, location, categoryId, allDay, startTime, endTime, untilDone,
-    startDate: to, repeat: "NONE", repeatUntil: null, reminders: event.rules.map(toRuleInput),
+    startDate: to, repeat: "NONE", repeatUntil: null, repeatDays: [], reminders: event.rules.map(toRuleInput),
   });
   return { ...moved, split: event.repeat !== "NONE" };
 }

@@ -8,7 +8,7 @@ import { withAuth } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 
 export const POST = withAuth(async (request) => {
-  const { eventId, date, option } = snoozeInput.parse(await request.json());
+  const { eventId, date, option, day, time } = snoozeInput.parse(await request.json());
   const { timezone, defaultReminderTime } = await getSettings();
   const now = new Date();
   const today = localNow(now, timezone).date;
@@ -23,8 +23,9 @@ export const POST = withAuth(async (request) => {
     hour: new Date(now.getTime() + 60 * 60_000),
     evening: toInstant(today, "18:00", timezone),
     tomorrow: toInstant(addDays(today, 1), defaultReminderTime, timezone),
+    custom: toInstant(day ?? today, time ?? "00:00", timezone),
   }[option];
-  if (at <= now) throw new ApiError(400, "This evening has already passed");
+  if (at <= now) throw new ApiError(400, option === "custom" ? "That time has already passed" : "This evening has already passed");
   if (at >= lastCall(event, date, timezone)) throw new ApiError(400, "That is after the event starts");
 
   await db.reminder.create({ data: { eventId, occurrenceDate: date, remindAt: at, isSnooze: true } });

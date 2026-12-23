@@ -39,7 +39,7 @@ function rrule(e: ExportEvent, until: string | null) {
   const lastOf = anchor > 28 ? `BYMONTHDAY=${Array.from({ length: anchor - 27 }, (_, i) => 28 + i).join(",")};BYSETPOS=-1` : `BYMONTHDAY=${anchor}`;
   const rule = {
     DAILY: "FREQ=DAILY",
-    WEEKLY: `FREQ=WEEKLY;BYDAY=${DAYS[weekday(e.startDate)]}`,
+    WEEKLY: `FREQ=WEEKLY;BYDAY=${(e.repeatDays?.length ? e.repeatDays : [weekday(e.startDate)]).map((d) => DAYS[d]).join(",")}`,
     MONTHLY: `FREQ=MONTHLY;${lastOf}`,
     YEARLY: `FREQ=YEARLY;BYMONTH=${month};${lastOf}`,
   }[e.repeat];

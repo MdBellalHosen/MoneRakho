@@ -6,17 +6,18 @@ import useSWR from "swr";
 import { fetcher, messageOf, request } from "@/lib/client/api";
 import { FOLLOW_UP_DAYS } from "@/lib/config";
 import { useNow, useOnline, useRefresh, useSettings } from "@/lib/client/hooks";
-import { addDays, displayTime, localNow, longDate, relativeDay, shortDate, toInstant } from "@/lib/dates";
+import { addDays, displayTime, localNow, isLocalDate, listWeekdays, longDate, relativeDay, shortDate, toInstant } from "@/lib/dates";
 import { describeInstant, lastCall, usefulUntil } from "@/lib/reminders/rules";
 import type { DeleteResult, EventDetailDto } from "@/lib/types";
 import { CategoryIcon, colorVar } from "../category";
 import { Thread } from "../thread";
 import { Button } from "../ui/button";
-import { LoadError } from "../ui/controls";
+import { Field, Input, LoadError, Select } from "../ui/controls";
 import { Menu } from "../ui/menu";
 import { useUi } from "../ui-provider";
 import { NoteRow } from "./day-list";
 import { timeLabel } from "./event-row";
+import { QUARTER_HOURS } from "./rules-editor";
 import { useDone } from "./use-done";
 
 const REPEAT_TEXT = { NONE: "", DAILY: "Every day", WEEKLY: "Every week", MONTHLY: "Every month", YEARLY: "Every year" };
@@ -31,6 +32,7 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
   const { data: event, error, mutate } = useSWR<EventDetailDto>(`/api/events/${id}${date ? `?date=${date}` : ""}`, fetcher);
   const setDone = useDone();
   const [confirming, setConfirming] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (error && !event) return <LoadError error={error} onRetry={() => void mutate()} />;
@@ -87,11 +89,12 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
     }
   }
 
-  async function snooze(option: string) {
+  async function snooze(option: string, at?: { day: string; time: string }) {
     try {
-      const { at } = await request<{ at: string }>("/api/reminders/snooze", "POST", { eventId: id, date: event!.date, option });
+      const reply = await request<{ at: string }>("/api/reminders/snooze", "POST", { eventId: id, date: event!.date, option, ...at });
+      setPicking(false);
       await Promise.all([mutate(), refresh()]);
-      ui.toast(`You'll be reminded again ${describeInstant(new Date(at), tz)}.`);
+      ui.toast(`You'll be reminded again ${describeInstant(new Date(reply.at), tz)}.`);
     } catch (e) {
       ui.toast(messageOf(e), { tone: "error" });
     }
@@ -124,7 +127,7 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
         {event.location && <Row icon={<MapPin className="size-5" />} label="Place">{event.location}</Row>}
         {event.repeat !== "NONE" && (
           <Row icon={<Repeat className="size-5" />} label="Repeat">
-            {REPEAT_TEXT[event.repeat]}{event.repeatUntil && `, until ${shortDate(event.repeatUntil)}`}
+            {event.repeatDays.length ? `Every ${listWeekdays(event.repeatDays)}` : REPEAT_TEXT[event.repeat]}{event.repeatUntil && `, until ${shortDate(event.repeatUntil)}`}
           </Row>
         )}
         {event.category && (
@@ -140,6 +143,10 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
           <h2 className="text-sm font-medium text-muted">Linked notes</h2>
           {event.notes.map((n) => <NoteRow key={n.id} note={n} />)}
         </section>
+      )}
+
+      {picking && canSnooze && (
+        <SnoozePicker timezone={tz} now={now} until={until} onSet={(at) => void snooze("custom", at)} onCancel={() => setPicking(false)} />
       )}
 
       {confirming ? (
@@ -162,12 +169,15 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
           {canSnooze && (
             <Menu
               trigger={<Button disabled={!online}><AlarmClock className="size-4.5" /> Remind me again</Button>}
-              items={snoozes.map((s) => ({
-                label: s.label,
-                hint: s.at <= now ? "Already passed" : s.at >= until ? "After the event starts" : displayTime(localNow(s.at, tz).time),
-                disabled: s.at <= now || s.at >= until,
-                onSelect: () => void snooze(s.option),
-              }))}
+              items={[
+                ...snoozes.map((s) => ({
+                  label: s.label,
+                  hint: s.at <= now ? "Already passed" : s.at >= until ? "After the event starts" : displayTime(localNow(s.at, tz).time),
+                  disabled: s.at <= now || s.at >= until,
+                  onSelect: () => void snooze(s.option),
+                })),
+                { label: "Choose date and time", onSelect: () => setPicking(true) },
+              ]}
             />
           )}
           <Button
@@ -183,6 +193,41 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
         </div>
       )}
     </article>
+  );
+}
+
+function SnoozePicker({ timezone, now, until, onSet, onCancel }: {
+  timezone: string; now: Date; until: Date; onSet: (at: { day: string; time: string }) => void; onCancel: () => void;
+}) {
+  const today = localNow(now, timezone).date;
+  const [day, setDay] = useState(today);
+  const [time, setTime] = useState("");
+  const fits = (t: string) => {
+    const at = isLocalDate(day) ? toInstant(day, t, timezone) : null;
+    return at !== null && at > now && at < until;
+  };
+  const times = QUARTER_HOURS.filter(fits);
+  const chosen = times.includes(time) ? time : (times[0] ?? "");
+  return (
+    <div role="group" aria-label="Remind me at" className="mt-7 rounded-2xl bg-bg p-4">
+      <div className="flex flex-col gap-3 min-[360px]:flex-row">
+        <Field label="Remind me on" className="min-w-0 flex-1">
+          {(p) => <Input {...p} type="date" min={today} max={localNow(new Date(until.getTime() - 60_000), timezone).date} value={day} onChange={(e) => setDay(e.target.value)} className="tabular" />}
+        </Field>
+        <Field label="At" className="min-w-0 flex-1">
+          {(p) => (
+            <Select {...p} value={chosen} disabled={!times.length} onChange={(e) => setTime(e.target.value)} className="tabular">
+              {times.map((t) => <option key={t} value={t}>{displayTime(t)}</option>)}
+            </Select>
+          )}
+        </Field>
+      </div>
+      {!times.length && <p className="mt-2 text-sm text-muted">No time is left on that day. Choose a day before the event starts.</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="primary" disabled={!chosen} onClick={() => onSet({ day, time: chosen })}>Set reminder</Button>
+        <Button variant="plain" onClick={onCancel}>Cancel</Button>
+      </div>
+    </div>
   );
 }
 

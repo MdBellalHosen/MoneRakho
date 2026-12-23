@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addDays, diffDays, displayTime, isLocalDate, isLocalTime, relativeDay, shortDate, weekdayName, type LocalDate } from "../dates";
+import { addDays, diffDays, displayTime, isLocalDate, isLocalTime, listWeekdays, relativeDay, shortDate, weekdayName, type LocalDate } from "../dates";
 import { getEvent, listOccurrences, nextEvents, searchEvents } from "../events";
 import { findNotes } from "../notes";
 import { describeInstant } from "../reminders/rules";
@@ -83,7 +83,7 @@ const describe = (o: OccurrenceDto, today: LocalDate) => ({
   time: o.startTime ? displayTime(o.startTime) + (o.endTime ? ` to ${displayTime(o.endTime)}` : "") : "all day",
   ...(o.location ? { location: o.location } : {}),
   ...(o.category ? { category: o.category.name } : {}),
-  ...(o.repeat !== "NONE" ? { repeats: o.repeat.toLowerCase() } : {}),
+  ...(o.repeat !== "NONE" ? { repeats: o.repeatDays.length ? `every ${listWeekdays(o.repeatDays)}` : o.repeat.toLowerCase() } : {}),
 });
 
 /** Runs one tool. Errors go back to the model as text, so it can correct itself. */

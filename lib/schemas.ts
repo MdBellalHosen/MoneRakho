@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { COLOR_KEYS, ICON_KEYS } from "./categories";
 import { MAX_DAYS_BEFORE, MAX_REMINDERS } from "./config";
-import { isLocalDate, isLocalTime } from "./dates";
+import { isLocalDate, isLocalTime, weekday } from "./dates";
 
 export const localDate = z.string().refine(isLocalDate, "Choose a date that exists");
 export const localTime = z.string().refine(isLocalTime, "Choose a time");
@@ -31,6 +31,13 @@ export const reminderRules = z
   .max(MAX_REMINDERS, `Up to ${MAX_REMINDERS} reminders`)
   .refine((list) => new Set(list.map(ruleKey)).size === list.length, "Two reminders are the same");
 
+/** The first date's own weekday is always one of them. Only that day is stored as an empty list. */
+function weekDays(repeat: string, start: string, days: number[]) {
+  if (repeat !== "WEEKLY") return [];
+  const all = [...new Set([...days, weekday(start)])].sort();
+  return all.length > 1 ? all : [];
+}
+
 export const eventInput = z
   .object({
     title: z
@@ -46,6 +53,7 @@ export const eventInput = z
     endTime: localTime.nullish(),
     repeat: z.enum(["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]).default("NONE"),
     repeatUntil: localDate.nullish(),
+    repeatDays: z.array(z.number().int().min(0).max(6)).max(7).nullish(),
     reminders: reminderRules,
     untilDone: z.boolean().default(false),
   })
@@ -61,6 +69,7 @@ export const eventInput = z
   })
   .transform((e) => ({
     ...e,
+    repeatDays: weekDays(e.repeat, e.startDate, e.repeatDays ?? []),
     categoryId: e.categoryId || null,
     startTime: e.allDay ? null : (e.startTime ?? null),
     endTime: e.allDay ? null : (e.endTime ?? null),
@@ -127,7 +136,10 @@ export const pushSubscription = z.object({
 export const snoozeInput = z.object({
   eventId: z.string(),
   date: localDate,
-  option: z.enum(["hour", "evening", "tomorrow"]),
-});
+  option: z.enum(["hour", "evening", "tomorrow", "custom"]),
+  /** Only for "custom" */
+  day: localDate.optional(),
+  time: quarterHour.optional(),
+}).refine((s) => s.option !== "custom" || (s.day && s.time), "Choose a date and time");
 
 export const chatInput = z.object({ message: z.string().trim().min(1).max(1000) });
