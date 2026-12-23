@@ -17,6 +17,7 @@
     "db:deploy": "prisma migrate deploy",
     "admin:create": "tsx scripts/admin-create.ts",
     "keys:generate": "tsx scripts/keys-generate.ts",
+    "setup": "tsx scripts/setup.ts",
     "setup:check": "tsx scripts/setup-check.ts",
     "postinstall": "prisma generate"
   },
