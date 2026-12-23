@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
-import { addDays, addMonths, localNow, monthName, shortDate } from "../../lib/dates";
+import { addDays, addMonths, listWeekdays, localNow, monthName, shortDate, weekday, weekdayNames } from "../../lib/dates";
 import { ADMIN, CRON_SECRET } from "../../playwright.config";
 
 const today = localNow(new Date(), "Asia/Dhaka").date;
@@ -96,6 +96,47 @@ test("keeps reminding until something is done, and shows it on Home", async ({},
   await expect(sheet.getByRole("button", { name: "Remind me again" })).toBeHidden();
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(done).toBeHidden();
+});
+
+test("reads the date from the title, and takes a chosen snooze time", async ({}, info) => {
+  await page.goto("/");
+  const form = await newEvent();
+  await form.getByLabel("Title").fill(`3 din por bikal 5 tay dentist ${info.project.name}`);
+  await form.getByRole("button", { name: `Set ${shortDate(inDays(3))}, 5:00 PM` }).click();
+  const name = `Dentist ${info.project.name}`;
+  await expect(form.getByLabel("Title")).toHaveValue(name);
+  await expect(form.getByLabel("Date", { exact: true })).toHaveValue(inDays(3));
+  await expect(form.getByLabel("Starts")).toHaveValue("17:00");
+  await form.getByRole("button", { name: "Save event" }).click();
+  await expect(form).toBeHidden();
+
+  await page.getByRole("button", { name: new RegExp(name) }).filter({ visible: true }).first().click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Remind me again" }).click();
+  await page.getByRole("menuitem", { name: "Choose date and time" }).click();
+  await sheet.getByLabel("Remind me on").fill(inDays(1));
+  await sheet.getByLabel("At", { exact: true }).selectOption("08:30");
+  await sheet.getByRole("button", { name: "Set reminder" }).click();
+  await expect(page.getByText(`You'll be reminded again ${shortDate(inDays(1))}, 8:30 AM.`)).toBeVisible();
+});
+
+test("repeats a weekly event on several days", async ({}, info) => {
+  await page.goto("/");
+  const form = await newEvent();
+  const name = `Class ${info.project.name}`;
+  await form.getByLabel("Title").fill(name);
+  await form.getByLabel("Date", { exact: true }).fill(inDays(3));
+  await form.getByRole("button", { name: "Add repeat, place or details" }).click();
+  await form.getByLabel("Repeat").selectOption("WEEKLY");
+  const other = weekdayNames(0)[weekday(inDays(5))];
+  await form.getByRole("button", { name: other }).click();
+  await expect(form.getByRole("button", { name: other })).toHaveAttribute("aria-pressed", "true");
+  await form.getByRole("button", { name: "Save event" }).click();
+  await expect(form).toBeHidden();
+
+  await page.getByRole("button", { name: new RegExp(name) }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("dialog").getByText(listWeekdays([weekday(inDays(3)), weekday(inDays(5))].sort()), { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
 });
 
 test("moves between months, and shows every view without sideways scrolling", async ({}, info) => {

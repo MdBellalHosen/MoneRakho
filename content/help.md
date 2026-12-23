@@ -1,5 +1,5 @@
 ## Add an event
-Tap the + button. On a computer, use "New event" in the sidebar. Only the title and the date are needed. You can also open the calendar, tap a date and then tap "Add event" to start with that date.
+Tap the + button. On a computer, use "New event" in the sidebar. Only the title and the date are needed. If you write a date or time in the title, such as "Kalke bikal 5 tay dentist" or "30 tarikh biye", a button appears under it. Tap the button to fill in the date and time, or ignore it. You can also open the calendar, tap a date and then tap "Add event" to start with that date.
 
 ## Reminders before an event
 New events remind you 2 days before and 1 day before, at 9:00 AM. After you save, the app shows the exact times. In the event form, use "Add reminder" to choose the same day, 1 day, 2 days or 1 week before, 1 hour before (only for events with a start time), or your own number of days and time. An event can have up to 5 reminders.
@@ -31,7 +31,7 @@ Open the event and tap "Mark as done". Its waiting reminders stop, and the event
 In the event form, turn on "Keep reminding until done". Use it for things you must finish, such as collecting money or paying a bill. After the date the app sends one reminder every day at the usual time, for up to 7 days, until you tap "Mark as done". For a repeating event it stops at the next date. Home also shows these events under "Not done yet" for 30 days.
 
 ## Snooze
-Open the event and tap "Remind me again". Choose in 1 hour, this evening at 6:00 PM, or tomorrow morning. The time must be before the event starts. If the event keeps reminding until done, you can also snooze it after its date.
+Open the event and tap "Remind me again". Choose in 1 hour, this evening at 6:00 PM, tomorrow morning, or "Choose date and time". The time must be before the event starts. If the event keeps reminding until done, you can also snooze it after its date.
 
 ## Sent reminders
 Open Home and tap the bell to see what was sent, when, and whether anything failed.
@@ -40,7 +40,7 @@ Open Home and tap the bell to see what was sent, when, and whether anything fail
 Every Sunday at 9:00 AM the app sends a summary of the week. If the weekly copy by email is off, it also reminds you to download a backup on the first Sunday of the month. If it does not arrive, notifications are not working, so check them before you miss something.
 
 ## Repeating events
-In the event form, set "Repeat" to daily, weekly, monthly or yearly. You can also set an end date. A monthly event on the 31st uses the last day of shorter months. When you edit or delete a repeating event, the app asks if you mean only this one, or this one and all future ones.
+In the event form, set "Repeat" to daily, weekly, monthly or yearly. A weekly event can fall on several days, for example a class on Sunday and Tuesday: choose them under "On these days". You can also set an end date. A monthly event on the 31st uses the last day of shorter months. When you edit or delete a repeating event, the app asks if you mean only this one, or this one and all future ones.
 
 ## Edit or delete an event
 Tap the event, then "Edit" or "Delete". After deleting, tap "Undo" within a few seconds to bring it back.

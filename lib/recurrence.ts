@@ -1,4 +1,4 @@
-import { addDays, daysInMonth, diffDays, makeDate, parts, type LocalDate } from "./dates";
+import { addDays, daysInMonth, diffDays, makeDate, parts, weekday, type LocalDate } from "./dates";
 
 export type RepeatKind = "NONE" | "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 
@@ -6,6 +6,8 @@ export interface Repeating {
   startDate: LocalDate;
   repeat: RepeatKind;
   repeatUntil?: LocalDate | null;
+  /** Weekdays of a weekly event, 0 = Sunday. Empty means the weekday of startDate. */
+  repeatDays?: number[] | null;
   /** Day of the month the event belongs to, for example 31 */
   anchorDay?: number | null;
   /** Dates removed with "this one only" */
@@ -32,6 +34,13 @@ export function occurrencesBetween(event: Repeating, from: LocalDate, to: LocalD
 
   if (event.repeat === "NONE") {
     push(event.startDate);
+    return result;
+  }
+
+  if (event.repeat === "WEEKLY" && event.repeatDays?.length) {
+    const days = new Set(event.repeatDays);
+    for (let date = first; date <= last && result.length < MAX_RESULTS; date = addDays(date, 1))
+      if (days.has(weekday(date))) push(date);
     return result;
   }
 

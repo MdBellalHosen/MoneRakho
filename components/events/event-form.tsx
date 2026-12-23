@@ -1,10 +1,13 @@
 "use client";
 
+import clsx from "clsx";
+import { CalendarCheck } from "lucide-react";
 import { useState } from "react";
 import { FOLLOW_UP_DAYS } from "@/lib/config";
-import { addDays, localNow, toInstant } from "@/lib/dates";
+import { addDays, displayTime, isLocalDate, localNow, shortDate, toInstant, weekday, weekdayNames } from "@/lib/dates";
 import { request, RequestError } from "@/lib/client/api";
 import { useNow, useOnline, useRefresh, useSettings } from "@/lib/client/hooks";
+import { readQuickDate } from "@/lib/quick-date";
 import { describeInstants, describeRule, planReminders } from "@/lib/reminders/rules";
 import { eventInput, type EventFormInput, type ReminderRuleInput } from "@/lib/schemas";
 import type { RepeatKind } from "@/lib/recurrence";
@@ -42,13 +45,13 @@ function initialValues({ event, prefill }: FormStart, settings: SettingsDto): Ev
     return {
       title: event.title, description: event.description, location: event.location, categoryId: event.category?.id ?? null,
       allDay: event.allDay, startDate: event.date, startTime: event.startTime, endTime: event.endTime,
-      repeat: event.repeat, repeatUntil: event.repeatUntil, reminders: event.rules, untilDone: event.untilDone,
+      repeat: event.repeat, repeatUntil: event.repeatUntil, repeatDays: event.repeatDays, reminders: event.rules, untilDone: event.untilDone,
     };
   const { noteId: _, ...fields } = prefill ?? {};
   return {
     title: "", description: "", location: "", categoryId: settings.categories[0]?.id ?? null, allDay: true,
     startDate: localNow(new Date(), settings.timezone).date, startTime: null, endTime: null,
-    repeat: "NONE", repeatUntil: null, reminders: settings.defaultReminders, untilDone: false, ...fields,
+    repeat: "NONE", repeatUntil: null, repeatDays: [], reminders: settings.defaultReminders, untilDone: false, ...fields,
   };
 }
 
@@ -70,6 +73,15 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
     setAsking(false);
   };
 
+  /** The first date's weekday follows the date when it changes. */
+  const changeDate = (startDate: string, patch: Partial<EventFormInput> = {}) => {
+    const days = values.repeatDays ?? [];
+    const moved = days.length && isLocalDate(startDate) && isLocalDate(values.startDate)
+      ? [...new Set([...days.filter((d) => d !== weekday(values.startDate)), weekday(startDate)])].sort()
+      : days;
+    set({ startDate, repeatDays: moved, ...patch });
+  };
+
   const clock = { timezone: settings.timezone, defaultTime: settings.defaultReminderTime };
   const timed = !values.allDay && Boolean(values.startTime);
   const rules = values.reminders as ReminderRuleInput[];
@@ -79,6 +91,16 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
   const missed = plan.filter((p) => p.state !== "ok");
   const today = localNow(now, settings.timezone).date;
   const over = values.startDate !== "" && values.startDate < today && values.repeat === "NONE";
+
+  // A date or time written in the title, offered for a new event.
+  const found = event ? null : readQuickDate(values.title, today, localNow(now, settings.timezone).time);
+  const applyFound = () => {
+    if (!found) return;
+    const timing = found.time
+      ? { allDay: false, startTime: found.time, endTime: values.endTime && values.endTime > found.time ? values.endTime : null }
+      : {};
+    changeDate(found.date ?? values.startDate, { title: found.rest || values.title, ...timing });
+  };
 
   // "Until done" reminders that come after the date.
   const chased = Boolean(values.untilDone) && values.startDate !== "" && (values.repeat !== "NONE" || addDays(values.startDate, FOLLOW_UP_DAYS) >= today);
@@ -131,7 +153,7 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
 
   const repeating = event && event.repeat !== "NONE";
   // "This one only" cannot change how often the event repeats.
-  const canSplit = repeating && values.repeat === event.repeat && values.repeatUntil === event.repeatUntil;
+  const canSplit = repeating && values.repeat === event.repeat && values.repeatUntil === event.repeatUntil && String(values.repeatDays ?? []) === String(event.repeatDays);
 
   const footer = !online ? (
     <p className="py-2 text-base text-muted">You are offline. Connect to the internet to save.</p>
@@ -160,6 +182,7 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
           void save(button?.value === "one" ? "one" : "future");
         }}
       >
+        <div>
         <Field label="Title" error={errors.title}>
           {(p) => (
             <Input
@@ -168,10 +191,19 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
             />
           )}
         </Field>
+        {found && (
+          <Button className="mt-2" onClick={applyFound}>
+            <CalendarCheck aria-hidden className="size-4.5 shrink-0" />
+            <span className="tabular">
+              Set {[found.date && shortDate(found.date), found.time && displayTime(found.time)].filter(Boolean).join(", ")}
+            </span>
+          </Button>
+        )}
+        </div>
 
         <div>
           <Field label="Date" error={errors.startDate}>
-            {(p) => <Input {...p} type="date" value={values.startDate} onChange={(e) => set({ startDate: e.target.value })} className="tabular" />}
+            {(p) => <Input {...p} type="date" value={values.startDate} onChange={(e) => changeDate(e.target.value)} className="tabular" />}
           </Field>
           <div className="mt-1.5">
             <SwitchRow
@@ -245,6 +277,12 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
                 </Select>
               )}
             </Field>
+            {values.repeat === "WEEKLY" && isLocalDate(values.startDate) && (
+              <WeekdayPicker
+                days={values.repeatDays ?? []} start={weekday(values.startDate)} weekStart={settings.weekStart}
+                onChange={(repeatDays) => set({ repeatDays })}
+              />
+            )}
             {values.repeat !== "NONE" && (
               <div>
                 <Segmented
@@ -271,6 +309,30 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
         )}
       </form>
     </Sheet>
+  );
+}
+
+/** Several days a week, for classes or work. The first date's day is always chosen. */
+function WeekdayPicker({ days, start, weekStart, onChange }: { days: number[]; start: number; weekStart: number; onChange: (days: number[]) => void }) {
+  const chosen = new Set([...days, start]);
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium text-muted">On these days</legend>
+      <div className="grid grid-cols-7 gap-1">
+        {weekdayNames(weekStart).map((name, i) => {
+          const day = (weekStart + i) % 7;
+          return (
+            <button
+              key={name} type="button" aria-pressed={chosen.has(day)} aria-label={name} disabled={day === start}
+              onClick={() => onChange([...chosen].filter((d) => d !== day).concat(chosen.has(day) ? [] : [day]).sort())}
+              className={clsx("min-h-11 rounded-xl text-sm font-semibold", chosen.has(day) ? "bg-primary text-on-primary" : "bg-sunken")}
+            >
+              {name.slice(0, 3)}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

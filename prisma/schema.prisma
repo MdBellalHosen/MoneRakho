@@ -160,6 +160,8 @@ model Event {
   endTime     String?
   repeat      Repeat           @default(NONE)
   repeatUntil String?
+  /// Weekdays of a weekly event, 0 = Sunday. Empty means the weekday of startDate.
+  repeatDays  Int[]            @default([])
   /// Day of the month a monthly or yearly event belongs to. Keeps "the 31st" after a short month.
   anchorDay   Int?
   /// Reminds every day after the date, until the person marks it as done

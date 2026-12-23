@@ -16,6 +16,7 @@ const { runTool } = await import("@/lib/ai/tools");
 const { getSettings } = await import("@/lib/settings");
 const { sendBackup } = await import("@/lib/weekly-backup");
 const { eventInput } = await import("@/lib/schemas");
+const { toIcs } = await import("@/lib/ics");
 const { exportData, previewRestore, readCopy, restoreCopy } = await import("@/lib/backup");
 
 const at = (iso: string) => new Date(iso);
@@ -519,4 +520,23 @@ describe.skipIf(!url)("reminder engine", () => {
     await restoreCopy(readCopy(file));
     expect((await events.getEvent(weekly.id)).untilDone).toBe(false);
   });
+
+  it("repeats a weekly event on several weekdays, with reminders for each", async () => {
+    // 28 December 2026 is a Monday.
+    const { id } = await events.createEvent(input({ startDate: "2026-12-28", repeat: "WEEKLY", repeatDays: [3], reminders: [days(1)] }));
+    const dates = (await events.listOccurrences("2026-12-28", "2027-01-10")).map((o) => o.date);
+    expect(dates).toEqual(["2026-12-28", "2026-12-30", "2027-01-04", "2027-01-06"]);
+    expect((await pending(id)).slice(0, 2)).toEqual(["2026-12-27T03:00:00.000Z", "2026-12-29T03:00:00.000Z"]);
+    expect((await events.getEvent(id, "2026-12-30")).repeatDays).toEqual([1, 3]);
+    const saved = await db.event.findMany({ include: { category: true, exceptions: true, rules: true } });
+    expect(toIcs(saved, await getSettings())).toContain("RRULE:FREQ=WEEKLY;BYDAY=MO,WE");
+  });
+
+  it("keeps only real weekday lists", () => {
+    const week = { startDate: "2026-12-28", repeat: "WEEKLY" as const };
+    expect(input({ ...week, repeatDays: [1] }).repeatDays).toEqual([]);
+    expect(input({ ...week, repeatDays: [5, 0, 5] }).repeatDays).toEqual([0, 1, 5]);
+    expect(input({ repeat: "DAILY" as const, repeatDays: [5] }).repeatDays).toEqual([]);
+  });
 });
+

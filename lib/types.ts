@@ -21,6 +21,7 @@ export interface OccurrenceDto {
   endTime: string | null;
   location: string;
   repeat: RepeatKind;
+  repeatDays: number[];
   category: CategoryDto | null;
   done: boolean;
   /** Reminds every day after the date until it is done */
