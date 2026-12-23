@@ -125,6 +125,10 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 
 When an update adds a folder in `prisma/migrations`, run `npm run db:deploy` with the live database in `.env` **before** you merge or deploy it.
 
+### Region
+
+`vercel.json` sets `"regions": ["dub1"]` (Ireland), because the Supabase database is in `eu-west-1`, also Ireland. The app asks the database several times per page, so both must be close together. If you move the database, change this too. Singapore is `sin1`, Mumbai is `bom1`.
+
 ### Main schedule
 
 This file is in the repo. Vercel reads it on every production deploy.
@@ -134,6 +138,7 @@ This file is in the repo. Vercel reads it on every production deploy.
 ```json
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["dub1"],
   "schedules": {
     "send-reminders": {
       "schedule": "*/15 * * * *",
