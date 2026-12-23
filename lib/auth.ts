@@ -1,7 +1,6 @@
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { nextCookies } from "better-auth/next-js";
 import { APP_NAME } from "./config";
 import { db } from "./db";
 
@@ -31,6 +30,5 @@ export const auth = betterAuth({
   advanced: { ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-forwarded-for"] } },
   plugins: [
     passkey({ rpID: new URL(baseURL).hostname, rpName: APP_NAME, origin: new URL(baseURL).origin }),
-    nextCookies(),
   ],
 });

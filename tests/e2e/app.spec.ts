@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import pg from "pg";
 import { addDays, addMonths, localNow, monthName, shortDate } from "../../lib/dates";
 import { ADMIN, CRON_SECRET } from "../../playwright.config";
 
@@ -178,6 +179,26 @@ test("keeps strangers out", async ({ playwright, baseURL }) => {
   // Another website cannot use the open login.
   const crossSite = await page.request.post("/api/chat/quick", { data: { kind: "today" }, headers: { Origin: "https://evil.example" } });
   expect(crossSite.status()).toBe(403);
+});
+
+test("an old tab cannot delete a new login, and using the app extends it", async ({ playwright, baseURL }) => {
+  const client = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+  await client.connect();
+  const other = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+  await other.post("/api/auth/sign-in/email", { data: ADMIN });
+  const { rows } = await client.query(`SELECT "id" FROM "session" ORDER BY "createdAt" DESC LIMIT 1`);
+
+  const fresh = await other.get("/api/settings");
+  expect([fresh.status(), fresh.headers()["set-cookie"]]).toEqual([200, undefined]);
+  await client.query(`UPDATE "session" SET "expiresAt" = now() + interval '20 days' WHERE "id" = $1`, [rows[0].id]);
+  // Opening a page must leave the extension to the API, which can also renew the cookie.
+  await other.get("/");
+  expect((await other.get("/api/settings")).headers()["set-cookie"]).toContain("session_token=");
+
+  await client.query(`DELETE FROM "session" WHERE "id" = $1`, [rows[0].id]);
+  const old = await other.get("/api/settings");
+  expect([old.status(), old.headers()["set-cookie"]]).toEqual([401, undefined]);
+  await client.end();
 });
 
 test("downloads a full export", async () => {
