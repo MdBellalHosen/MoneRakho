@@ -6,7 +6,7 @@ import { withAuth } from "@/lib/session";
 export const GET = withAuth(async () => {
   const event = { deletedAt: null };
   const [upcoming, past] = await Promise.all([
-    db.reminder.findMany({ where: { status: "PENDING", event }, include: { event: true }, orderBy: { remindAt: "asc" }, take: 8 }),
+    db.reminder.findMany({ where: { status: "PENDING", event }, include: { event: true }, orderBy: { remindAt: "asc" }, take: 100 }),
     db.reminder.findMany({
       where: { status: { in: ["SENT", "FAILED", "SKIPPED"] }, event },
       include: { event: true },
@@ -14,7 +14,9 @@ export const GET = withAuth(async () => {
       take: 50,
     }),
   ]);
-  return { upcoming: upcoming.map(toReminderDto), past: past.map(toReminderDto) };
+  // An event that repeats its reminder until done has up to seven waiting. Show only the next one.
+  const shown = upcoming.filter((r, i) => !r.followUp || upcoming.findIndex((x) => x.followUp && x.eventId === r.eventId && x.occurrenceDate === r.occurrenceDate) === i);
+  return { upcoming: shown.slice(0, 8).map(toReminderDto), past: past.map(toReminderDto) };
 });
 
 /** Marks everything as seen. */

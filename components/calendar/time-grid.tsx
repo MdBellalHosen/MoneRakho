@@ -92,7 +92,7 @@ export function TimeGrid({ days, today, events, notes, onDay, onStep }: {
                 <span className={clsx("tabular flex size-8 items-center justify-center rounded-full font-semibold", date === today && "bg-marigold text-on-marigold")}>{parts(date).day}</span>
               </button>
               {allDay.map((e) => (
-                <button key={e.id} type="button" onClick={() => ui.openEvent(e.id, e.date)} className="mt-0.5 block min-h-7 w-full truncate rounded-md px-1.5 text-left text-sm font-semibold" style={tint(e.category?.colorKey)}>{e.title}</button>
+                <button key={e.id} type="button" onClick={() => ui.openEvent(e.id, e.date)} className="mt-0.5 block min-h-7 w-full truncate rounded-md px-1.5 text-left text-sm font-semibold data-done:line-through" data-done={e.done || undefined} style={tint(e.category?.colorKey)}>{e.title}</button>
               ))}
               {notes.filter((n) => n.date === date).map((n) => (
                 <Link key={n.id} href={`/notes/${n.id}`} className="mt-0.5 flex min-h-7 items-center gap-1 truncate rounded-md px-1.5 text-sm text-muted hover:bg-sunken">
@@ -129,7 +129,7 @@ export function TimeGrid({ days, today, events, notes, onDay, onStep }: {
                 className="absolute flex flex-col overflow-hidden rounded-lg border-2 border-surface px-1.5 py-1 text-left"
                 style={{ ...tint(event.category?.colorKey), top: (start / 60) * HOUR, height: ((Math.min(end, 1440) - start) / 60) * HOUR, left: `${(column / columns) * 100}%`, width: `${100 / columns}%` }}
               >
-                <span className="block shrink-0 truncate text-sm leading-tight font-semibold">{event.title}</span>
+                <span data-done={event.done || undefined} className="block shrink-0 truncate text-sm leading-tight font-semibold data-done:line-through">{event.title}</span>
                 {end - start >= 45 && <span className="tabular block shrink-0 truncate text-xs">{displayTime(event.startTime!)}</span>}
               </button>
             ))}

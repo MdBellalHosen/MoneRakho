@@ -8,7 +8,7 @@ export default async function setup() {
   const connectionString = process.env.TEST_DATABASE_URL!;
   const client = new pg.Client({ connectionString });
   await client.connect();
-  await client.query(`TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","ChecklistItem","CronRun","WeeklySummary","ChatMessage","PushDevice","user","rateLimit" CASCADE`);
+  await client.query(`TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","EventDone","ChecklistItem","CronRun","WeeklySummary","ChatMessage","PushDevice","user","rateLimit" CASCADE`);
   await client.query(`UPDATE "Settings" SET "chatCanReadNotes" = false, "emailMode" = 'ALWAYS', "weekStart" = 0, "weeklyBackup" = false, "backupSentAt" = NULL, "backupTriedAt" = NULL, "backupError" = NULL, "defaultReminderTime" = '09:00'`);
   await client.end();
   execFileSync("npx", ["tsx", "scripts/admin-create.ts"], {

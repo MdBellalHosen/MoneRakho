@@ -37,7 +37,7 @@ describe.skipIf(!url)("reminder engine", () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: dhaka("2026-12-22", "12:00") });
     await db.$executeRawUnsafe(
-      `TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","ChecklistItem","CronRun","WeeklySummary","ChatMessage","PushDevice" CASCADE`,
+      `TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","EventDone","ChecklistItem","CronRun","WeeklySummary","ChatMessage","PushDevice" CASCADE`,
     );
     await db.settings.update({
       where: { id: 1 }, data: { emailMode: "ALWAYS", chatCanReadNotes: false, defaultReminderTime: "09:00", remindersSeenAt: at("2026-01-01"),
@@ -268,7 +268,7 @@ describe.skipIf(!url)("reminder engine", () => {
 
   /** The file as it is on disk: dates are text, and nothing is typed. */
   const download = async () => JSON.parse(JSON.stringify(await exportData()));
-  const wipe = () => db.$executeRawUnsafe(`TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","ChecklistItem" CASCADE`);
+  const wipe = () => db.$executeRawUnsafe(`TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","EventDone","ChecklistItem" CASCADE`);
   const withoutIds = (file: { events: { rules: object[]; exceptions: object[] }[]; notes: { items: object[] }[] }) =>
     JSON.parse(JSON.stringify({ events: file.events, notes: file.notes }, (key, value) => (key === "updatedAt" ? undefined : value)), (_, value) => {
       if (value?.kind || value?.occurrenceDate || value?.noteId) delete value.id;
@@ -437,5 +437,86 @@ describe.skipIf(!url)("reminder engine", () => {
     expect(await sendBackup("Asia/Dhaka", now, s.email)).toBeNull();
     await run(dhaka("2026-12-24", "09:00"), s);
     expect(copies(s)).toHaveLength(1);
+  });
+
+  // ───────────── Done, and reminding until done ─────────────
+
+  const chase = (more = {}) => input({ title: "Collect money", allDay: true, startTime: null, reminders: [days(0)], untilDone: true, ...more });
+  const titles = (s: ReturnType<typeof senders>) => s.push.mock.calls.map(([m]) => m.title);
+
+  it("stops the reminders of a done event, and brings them back when it is opened again", async () => {
+    const { id } = await events.createEvent(input());
+    const before = await pending(id);
+    await events.setDone(id, "2026-12-30", true);
+    await events.setDone(id, "2026-12-30", true);
+    expect(await pending(id)).toEqual([]);
+    expect(await events.getEvent(id)).toMatchObject({ done: true, doneAt: expect.any(String) });
+    expect(await events.nextEvents(3)).toEqual([]);
+    await events.setDone(id, "2026-12-30", false);
+    expect(await pending(id)).toEqual(before);
+    await expect(events.setDone(id, "2026-12-31", true)).rejects.toThrow("no longer exists");
+  });
+
+  it("reminds every day after the date until it is done", async () => {
+    const { id } = await events.createEvent(chase());
+    const s = senders();
+    await run(dhaka("2026-12-30", "09:00"), s);
+    await Promise.all([run(dhaka("2026-12-31", "09:00"), s), run(dhaka("2026-12-31", "09:00"), s)]);
+    await run(dhaka("2027-01-01", "09:15"), s);
+    expect(titles(s)).toEqual(["Collect money, today", "Not done yet: Collect money", "Not done yet: Collect money"]);
+    expect(s.push.mock.calls[1][0].body).toBe("It was yesterday, Wed 30 Dec. Open it and tap Mark as done.");
+    expect(s.push.mock.calls[2][0].body).toContain("It was 2 days ago");
+    expect((await events.notDoneEvents("2027-01-01")).map((e) => [e.title, e.date])).toEqual([["Collect money", "2026-12-30"]]);
+
+    await events.setDone(id, "2026-12-30", true);
+    await run(dhaka("2027-01-02", "09:00"), s);
+    expect(s.push.mock.calls.filter(([m]) => m.title.includes("Collect"))).toHaveLength(3);
+    expect(await events.notDoneEvents("2027-01-02")).toEqual([]);
+  });
+
+  it("stops by itself after 7 days, and says so", async () => {
+    await events.createEvent(chase({ reminders: [] }));
+    const s = senders();
+    for (let day = 1; day <= 12; day++) await run(dhaka(`2027-01-${String(day).padStart(2, "0")}`, "09:00"), s);
+    const chasing = s.push.mock.calls.filter(([m]) => m.title.startsWith("Not done yet"));
+    // 31 December was missed, because nothing ran that day.
+    expect(chasing).toHaveLength(6);
+    expect(chasing.at(-1)![0].body).toContain("This is the last reminder.");
+    expect(chasing.slice(0, -1).some(([m]) => m.body.includes("last reminder"))).toBe(false);
+  });
+
+  it("chases a repeating event only until its next date", async () => {
+    const { id } = await events.createEvent(chase({ title: "Weekly", startDate: "2026-12-24", repeat: "WEEKLY", reminders: [] }));
+    const daily = await events.createEvent(chase({ title: "Daily", startDate: "2026-12-24", repeat: "DAILY", reminders: [] }));
+    const first = (await db.reminder.findMany({ where: { eventId: id, occurrenceDate: "2026-12-24" }, orderBy: { remindAt: "asc" } })).map((r) => r.followUp);
+    expect(first).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(await db.reminder.count({ where: { eventId: daily.id } })).toBe(0);
+
+    await events.setDone(id, "2026-12-24", true);
+    expect(await db.reminder.count({ where: { eventId: id, occurrenceDate: "2026-12-24" } })).toBe(0);
+    expect(await db.reminder.count({ where: { eventId: id, occurrenceDate: "2026-12-31" } })).toBe(6);
+    expect((await events.nextEvents(9)).find((e) => e.id === id)?.date).toBe("2026-12-31");
+  });
+
+  it("keeps done and the switch through edits, moves and an export", async () => {
+    const weekly = await events.createEvent(chase({ startDate: "2026-12-24", repeat: "WEEKLY" }));
+    await events.setDone(weekly.id, "2026-12-24", true);
+    await events.setDone(weekly.id, "2027-01-07", true);
+    const split = await events.updateEvent(weekly.id, "future", "2026-12-31", chase({ title: "New", startDate: "2026-12-31", repeat: "WEEKLY" }));
+    expect((await events.getEvent(weekly.id, "2026-12-24")).done).toBe(true);
+    expect((await events.getEvent(split.id, "2027-01-07")).done).toBe(true);
+    const moved = await events.moveEvent(split.id, "2027-01-14", "2027-01-15");
+    expect(await events.getEvent(moved.id)).toMatchObject({ untilDone: true, done: false });
+
+    const file = await download();
+    await wipe();
+    await restoreCopy(readCopy(file));
+    expect(withoutIds(await download())).toEqual(withoutIds(file));
+    expect((await events.getEvent(split.id, "2027-01-07")).done).toBe(true);
+    // Copies made before this feature have neither field.
+    for (const e of file.events) { delete e.done; delete e.untilDone; }
+    await wipe();
+    await restoreCopy(readCopy(file));
+    expect((await events.getEvent(weekly.id)).untilDone).toBe(false);
   });
 });

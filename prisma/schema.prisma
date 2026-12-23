@@ -162,10 +162,13 @@ model Event {
   repeatUntil String?
   /// Day of the month a monthly or yearly event belongs to. Keeps "the 31st" after a short month.
   anchorDay   Int?
+  /// Reminds every day after the date, until the person marks it as done
+  untilDone   Boolean          @default(false)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   deletedAt   DateTime?
   exceptions  EventException[]
+  done        EventDone[]
   rules       ReminderRule[]
   reminders   Reminder[]
   notes       Note[]
@@ -180,6 +183,17 @@ model EventException {
   eventId        String
   event          Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
   occurrenceDate String
+
+  @@unique([eventId, occurrenceDate])
+}
+
+/// One date of an event that the person finished.
+model EventDone {
+  id             String   @id @default(cuid())
+  eventId        String
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  occurrenceDate String
+  doneAt         DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([eventId, occurrenceDate])
 }
@@ -222,6 +236,8 @@ model Reminder {
   remindAt       DateTime       @db.Timestamptz(3)
   status         ReminderStatus @default(PENDING)
   isSnooze       Boolean        @default(false)
+  /// 1 = the day after the event, 2 = two days after… Only for events with untilDone
+  followUp       Int?
   attempts       Int            @default(0)
   claimedAt      DateTime?      @db.Timestamptz(3)
   sentAt         DateTime?      @db.Timestamptz(3)
@@ -230,6 +246,7 @@ model Reminder {
   createdAt      DateTime       @default(now())
 
   @@unique([ruleId, occurrenceDate])
+  @@unique([eventId, occurrenceDate, followUp])
   @@index([status, remindAt])
   @@index([eventId])
 }

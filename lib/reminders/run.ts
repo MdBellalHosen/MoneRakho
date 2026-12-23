@@ -5,7 +5,7 @@ import { emailConfigured, sendEmail } from "../email/send";
 import { sendPushToAll } from "../push/send";
 import { isOccurrence, occurrencesBetween } from "../recurrence";
 import { clockFrom, getSettings, type AppSettings } from "../settings";
-import { buildMessage, usefulUntil } from "./rules";
+import { buildMessage, buildNotDoneMessage, lastCall, usefulUntil } from "./rules";
 import { extendRepeatingEvents } from "./sync";
 
 const DAY_SECONDS = 86_400;
@@ -92,7 +92,7 @@ async function deliver(ids: string[], settings: AppSettings, now: Date, senders:
   const tz = settings.timezone;
   const reminders = await db.reminder.findMany({
     where: { id: { in: ids } },
-    include: { event: { include: { exceptions: true } } },
+    include: { event: { include: { exceptions: true, done: true } } },
     orderBy: { remindAt: "desc" },
   });
 
@@ -100,7 +100,10 @@ async function deliver(ids: string[], settings: AppSettings, now: Date, senders:
   for (const reminder of reminders) {
     const event = { ...reminder.event, exceptions: reminder.event.exceptions.map((e) => e.occurrenceDate) };
     const date = reminder.occurrenceDate;
-    const until = usefulUntil(event, date, tz);
+    // A follow-up counts for its own day. A snoozed one may still come after the date.
+    const until = reminder.followUp
+      ? toInstant(addDays(date, reminder.followUp + 1), "00:00", tz)
+      : reminder.isSnooze ? lastCall(event, date, tz) : usefulUntil(event, date, tz);
 
     const skip = async (reason: string) => {
       result.skipped++;
@@ -109,6 +112,10 @@ async function deliver(ids: string[], settings: AppSettings, now: Date, senders:
 
     if (event.deletedAt || !isOccurrence(event, date)) {
       await skip("The event was deleted or moved");
+      continue;
+    }
+    if (event.done.some((d) => d.occurrenceDate === date)) {
+      await skip("It was already done");
       continue;
     }
     if (until <= now) {
@@ -127,7 +134,7 @@ async function deliver(ids: string[], settings: AppSettings, now: Date, senders:
     }
     seen.add(key);
 
-    const message = buildMessage(event, date, tz, now);
+    const message = usefulUntil(event, date, tz) <= now ? buildNotDoneMessage(event, date, tz, now) : buildMessage(event, date, tz, now);
     const path = `/events/${event.id}?date=${date}`;
     const unread = await db.reminder.count({ where: { status: "SENT", sentAt: { gt: settings.remindersSeenAt } } });
     const ttl = Math.min(DAY_SECONDS, (until.getTime() - now.getTime()) / 1000);
@@ -175,10 +182,10 @@ async function sendWeeklySummary(settings: AppSettings, now: Date, senders: Send
   if (claimed.count === 0) return;
 
   const end = addDays(today, 6);
-  const events = await db.event.findMany({ where: { deletedAt: null, startDate: { lte: end } }, include: { exceptions: true } });
+  const events = await db.event.findMany({ where: { deletedAt: null, startDate: { lte: end } }, include: { exceptions: true, done: true } });
   const items = events
     .flatMap((e) =>
-      occurrencesBetween({ ...e, exceptions: e.exceptions.map((x) => x.occurrenceDate) }, today, end).map((date) => ({ date, e })),
+      occurrencesBetween({ ...e, exceptions: [...e.exceptions, ...e.done].map((x) => x.occurrenceDate) }, today, end).map((date) => ({ date, e })),
     )
     .sort((a, b) => (a.date + (a.e.startTime ?? "")).localeCompare(b.date + (b.e.startTime ?? "")));
 

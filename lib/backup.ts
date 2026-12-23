@@ -15,7 +15,7 @@ export async function exportData() {
     db.category.findMany({ orderBy: { order: "asc" } }),
     db.event.findMany({
       where: { deletedAt: null },
-      include: { category: true, exceptions: true, rules: true },
+      include: { category: true, exceptions: true, rules: true, done: true },
       orderBy: { startDate: "asc" },
     }),
     db.note.findMany({ where: { deletedAt: null }, include: { items: { orderBy: { order: "asc" } } }, orderBy: { createdAt: "asc" } }),
@@ -55,10 +55,12 @@ const savedEvent = z
     category: savedCategory.nullish(),
     exceptions: z.array(z.object({ occurrenceDate: localDate })).default([]),
     rules: z.array(savedRule).default([]),
+    // Older copies do not have this.
+    done: z.array(z.object({ occurrenceDate: localDate, doneAt: time })).default([]),
   })
-  .transform(({ id, createdAt, anchorDay, category, exceptions, rules, ...event }, ctx) => {
+  .transform(({ id, createdAt, anchorDay, category, exceptions, rules, done, ...event }, ctx) => {
     const input = eventInput.safeParse({ ...event, reminders: rules.map(toRuleInput) });
-    if (input.success) return { id, createdAt, anchorDay, category, exceptions, input: input.data };
+    if (input.success) return { id, createdAt, anchorDay, category, exceptions, done, input: input.data };
     ctx.addIssue({ code: "custom", message: input.error.issues[0].message });
     return z.NEVER;
   });
@@ -156,12 +158,17 @@ export async function restoreCopy(saved: Copy, now = new Date()): Promise<Restor
       const oldEvents = { eventId: { in: events.deleted.map((e) => e.id) } };
       await tx.reminderRule.deleteMany({ where: oldEvents });
       await tx.eventException.deleteMany({ where: oldEvents });
+      await tx.eventDone.deleteMany({ where: oldEvents });
       for (const e of events.deleted) await tx.event.update({ where: { id: e.id }, data: { ...eventRow(e), deletedAt: null } });
       await tx.event.createMany({ data: events.missing.map(eventRow) });
 
       const added = [...events.missing, ...events.deleted];
       await tx.eventException.createMany({
         data: added.flatMap((e) => e.exceptions.map((x) => ({ eventId: e.id, occurrenceDate: x.occurrenceDate }))),
+        skipDuplicates: true,
+      });
+      await tx.eventDone.createMany({
+        data: added.flatMap((e) => e.done.map(({ occurrenceDate, doneAt }) => ({ eventId: e.id, occurrenceDate, doneAt }))),
         skipDuplicates: true,
       });
       await tx.reminderRule.createMany({

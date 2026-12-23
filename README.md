@@ -9,7 +9,7 @@ It is a website that installs on the iPhone home screen and works like an app. O
 ## Features
 
 - **Calendar:** month, week, day and agenda views, with repeating events
-- **Reminders:** iPhone notification 2 days and 1 day before by default, with an email copy
+- **Reminders:** iPhone notification 2 days and 1 day before by default, with an email copy. Optional daily reminder until something is done
 - **Notes:** checklists, pins, search, and links to dates and events
 - **Chat:** ask "30 tarikh e ki ache?" in Bangla, Banglish or English
 - **Design:** responsive from 320 px to desktop, light and dark, smooth animation

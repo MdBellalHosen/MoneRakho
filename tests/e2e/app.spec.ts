@@ -30,7 +30,7 @@ test("saves an event and says when the phone will be notified", async ({}, info)
   await form.getByRole("button", { name: "Save event" }).click();
   await expect(form.getByText("Add a title")).toBeVisible();
   await form.getByLabel("Title").fill(`বিয়ে ${info.project.name}`);
-  await form.getByLabel("Date").fill(inDays(8));
+  await form.getByLabel("Date", { exact: true }).fill(inDays(8));
   await form.getByRole("button", { name: "Save event" }).click();
   await expect(page.getByText(`Saved. You'll be reminded ${shortDate(inDays(6))} and ${shortDate(inDays(7))}, 9:00 AM.`)).toBeVisible();
 });
@@ -38,7 +38,7 @@ test("saves an event and says when the phone will be notified", async ({}, info)
 test("warns when every reminder time has passed", async ({}, info) => {
   const form = await newEvent();
   await form.getByLabel("Title").fill(`Late ${info.project.name}`);
-  await form.getByLabel("Date").fill(today);
+  await form.getByLabel("Date", { exact: true }).fill(today);
   await form.getByRole("button", { name: "Save event" }).click();
   await expect(form.getByText("These reminder times have already passed")).toBeVisible();
   await form.getByRole("button", { name: "Save without a reminder" }).click();
@@ -53,7 +53,7 @@ test("edits, snoozes, deletes and restores an event", async ({}, info) => {
   await expect(sheet.getByRole("heading", { name })).toBeVisible();
   await sheet.getByRole("button", { name: "Edit" }).click();
   const form = page.getByRole("dialog", { name: "Edit event" });
-  await form.getByLabel("Date").fill(inDays(5));
+  await form.getByLabel("Date", { exact: true }).fill(inDays(5));
   await form.getByRole("button", { name: "Save changes" }).click();
   await expect(form).toBeHidden();
 
@@ -68,6 +68,34 @@ test("edits, snoozes, deletes and restores an event", async ({}, info) => {
   await expect(page.getByRole("button", { name: new RegExp(name) })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
+});
+
+test("keeps reminding until something is done, and shows it on Home", async ({}, info) => {
+  const title = `Taka ${info.project.name}`;
+  await page.goto("/");
+  const form = await newEvent();
+  await form.getByLabel("Title").fill(title);
+  await form.getByLabel("Date", { exact: true }).fill(inDays(-1));
+  await form.getByRole("switch", { name: /Keep reminding until done/ }).click();
+  await expect(form.getByText("This date has passed. You'll be reminded every day until it is done.")).toBeVisible();
+  await form.getByRole("button", { name: "Save event" }).click();
+  await expect(page.getByText("Saved. You'll be reminded every day after the date until it is done.")).toBeVisible();
+
+  const done = page.getByRole("button", { name: `Done: ${title}` });
+  await expect(page.getByRole("heading", { name: "Not done yet" })).toBeVisible();
+  await done.click();
+  await expect(done).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(done).toBeVisible();
+
+  await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
+  const sheet = page.getByRole("dialog", { name: "Event" });
+  await expect(sheet.getByText(/^Until it is done, you'll be reminded every day until/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Mark as done" }).click();
+  await expect(sheet.getByText(/^Done (Mon|Tue|Wed|Thu|Fri|Sat|Sun) /)).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Remind me again" })).toBeHidden();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(done).toBeHidden();
 });
 
 test("moves between months, and shows every view without sideways scrolling", async ({}, info) => {

@@ -24,8 +24,14 @@ The server checks for due reminders every 15 minutes, so a 9:00 AM reminder arri
 ## Email copy of reminders
 Every reminder is also sent by email, in case the phone does not show it. In Settings, under Notifications, you can change this to "Only if the notification fails".
 
+## Mark something as done
+Open the event and tap "Mark as done". Its waiting reminders stop, and the event is crossed out in the lists. "Undo" or "Not done yet" opens it again. For a repeating event only that date is done.
+
+## Keep reminding until it is done
+In the event form, turn on "Keep reminding until done". Use it for things you must finish, such as collecting money or paying a bill. After the date the app sends one reminder every day at the usual time, for up to 7 days, until you tap "Mark as done". For a repeating event it stops at the next date. Home also shows these events under "Not done yet" for 30 days.
+
 ## Snooze
-Open the event and tap "Remind me again". Choose in 1 hour, this evening at 6:00 PM, or tomorrow morning. The time must be before the event starts.
+Open the event and tap "Remind me again". Choose in 1 hour, this evening at 6:00 PM, or tomorrow morning. The time must be before the event starts. If the event keeps reminding until done, you can also snooze it after its date.
 
 ## Sent reminders
 Open Home and tap the bell to see what was sent, when, and whether anything failed.

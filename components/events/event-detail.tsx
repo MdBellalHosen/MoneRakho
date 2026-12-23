@@ -1,12 +1,13 @@
 "use client";
 
-import { AlarmClock, Copy, MapPin, Pencil, Repeat, Trash2 } from "lucide-react";
+import { AlarmClock, Check, CircleCheck, Copy, MapPin, Pencil, Repeat, Trash2 } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
 import { fetcher, messageOf, request } from "@/lib/client/api";
+import { FOLLOW_UP_DAYS } from "@/lib/config";
 import { useNow, useOnline, useRefresh, useSettings } from "@/lib/client/hooks";
 import { addDays, displayTime, localNow, longDate, relativeDay, shortDate, toInstant } from "@/lib/dates";
-import { describeInstant, usefulUntil } from "@/lib/reminders/rules";
+import { describeInstant, lastCall, usefulUntil } from "@/lib/reminders/rules";
 import type { DeleteResult, EventDetailDto } from "@/lib/types";
 import { CategoryIcon, colorVar } from "../category";
 import { Thread } from "../thread";
@@ -16,6 +17,7 @@ import { Menu } from "../ui/menu";
 import { useUi } from "../ui-provider";
 import { NoteRow } from "./day-list";
 import { timeLabel } from "./event-row";
+import { useDone } from "./use-done";
 
 const REPEAT_TEXT = { NONE: "", DAILY: "Every day", WEEKLY: "Every week", MONTHLY: "Every month", YEARLY: "Every year" };
 
@@ -27,6 +29,7 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
   const now = useNow();
   const { data: settings } = useSettings();
   const { data: event, error, mutate } = useSWR<EventDetailDto>(`/api/events/${id}${date ? `?date=${date}` : ""}`, fetcher);
+  const setDone = useDone();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -42,8 +45,19 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
 
   const tz = settings.timezone;
   const today = localNow(now, tz).date;
-  const until = usefulUntil(event, event.date, tz);
-  const upcoming = until > now;
+  const until = lastCall(event, event.date, tz);
+  const upcoming = usefulUntil(event, event.date, tz) > now;
+  const canSnooze = until > now && !event.done;
+  // Finishing it is the main action once the day is here, or when the person asked to be chased.
+  const doneFirst = event.untilDone || event.date <= today;
+  const last = addDays(event.date, FOLLOW_UP_DAYS);
+
+  async function mark(done: boolean) {
+    setBusy(true);
+    await setDone(event!, done);
+    await mutate();
+    setBusy(false);
+  }
   const snoozes = [
     { label: "In 1 hour", option: "hour", at: new Date(now.getTime() + 3_600_000) },
     { label: "This evening", option: "evening", at: toInstant(today, "18:00", tz) },
@@ -93,7 +107,17 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
 
       <div className="mt-6">
         <Thread date={event.date} startTime={event.startTime} reminders={event.reminders} timezone={tz} now={now} />
-        {event.reminders.length === 0 && upcoming && <p className="mt-3 text-base text-muted">No reminder is set for this event.</p>}
+        {event.reminders.length === 0 && upcoming && !event.done && <p className="mt-3 text-base text-muted">No reminder is set for this event.</p>}
+        {event.untilDone && !event.done && last >= today && (
+          <p className="mt-3 text-base text-muted">
+            {upcoming ? "If it is not done by then" : "Until it is done"}, you&apos;ll be reminded every day{event.repeat === "NONE" ? ` until ${shortDate(last)}` : ", for up to 7 days or until the next date"}.
+          </p>
+        )}
+        {event.doneAt && (
+          <p className="mt-4 flex items-center gap-2.5 rounded-xl bg-sunken px-3.5 py-3 text-base font-semibold">
+            <CircleCheck aria-hidden className="size-5.5 shrink-0 text-primary" /> <span className="tabular">Done {describeInstant(new Date(event.doneAt), tz)}</span>
+          </p>
+        )}
       </div>
 
       <dl className="mt-6 space-y-2.5 text-base">
@@ -131,8 +155,11 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
         </div>
       ) : (
         <div className="mt-7 flex flex-wrap gap-2">
-          <Button variant="primary" disabled={!online} onClick={() => ui.editEvent(event)}><Pencil className="size-4.5" /> Edit</Button>
-          {upcoming && (
+          {event.done
+            ? <Button disabled={!online || busy} onClick={() => void mark(false)}>Not done yet</Button>
+            : <Button variant={doneFirst ? "primary" : "soft"} disabled={!online || busy} onClick={() => void mark(true)}><Check className="size-5" /> Mark as done</Button>}
+          <Button variant={doneFirst || event.done ? "soft" : "primary"} disabled={!online} onClick={() => ui.editEvent(event)}><Pencil className="size-4.5" /> Edit</Button>
+          {canSnooze && (
             <Menu
               trigger={<Button disabled={!online}><AlarmClock className="size-4.5" /> Remind me again</Button>}
               items={snoozes.map((s) => ({
@@ -147,7 +174,7 @@ export function EventDetail({ id, date, onGone }: { id: string; date?: string; o
             disabled={!online}
             onClick={() => ui.newEvent({
               title: event.title, description: event.description, location: event.location, categoryId: event.category?.id ?? null,
-              allDay: event.allDay, startTime: event.startTime, endTime: event.endTime, startDate: event.date < today ? today : event.date, reminders: event.rules,
+              allDay: event.allDay, startTime: event.startTime, endTime: event.endTime, startDate: event.date < today ? today : event.date, reminders: event.rules, untilDone: event.untilDone,
             })}
           >
             <Copy className="size-4.5" /> Duplicate

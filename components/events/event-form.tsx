@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FOLLOW_UP_DAYS } from "@/lib/config";
 import { addDays, localNow, toInstant } from "@/lib/dates";
 import { request, RequestError } from "@/lib/client/api";
 import { useNow, useOnline, useRefresh, useSettings } from "@/lib/client/hooks";
@@ -41,13 +42,13 @@ function initialValues({ event, prefill }: FormStart, settings: SettingsDto): Ev
     return {
       title: event.title, description: event.description, location: event.location, categoryId: event.category?.id ?? null,
       allDay: event.allDay, startDate: event.date, startTime: event.startTime, endTime: event.endTime,
-      repeat: event.repeat, repeatUntil: event.repeatUntil, reminders: event.rules,
+      repeat: event.repeat, repeatUntil: event.repeatUntil, reminders: event.rules, untilDone: event.untilDone,
     };
   const { noteId: _, ...fields } = prefill ?? {};
   return {
     title: "", description: "", location: "", categoryId: settings.categories[0]?.id ?? null, allDay: true,
     startDate: localNow(new Date(), settings.timezone).date, startTime: null, endTime: null,
-    repeat: "NONE", repeatUntil: null, reminders: settings.defaultReminders, ...fields,
+    repeat: "NONE", repeatUntil: null, reminders: settings.defaultReminders, untilDone: false, ...fields,
   };
 }
 
@@ -78,6 +79,9 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
   const missed = plan.filter((p) => p.state !== "ok");
   const today = localNow(now, settings.timezone).date;
   const over = values.startDate !== "" && values.startDate < today && values.repeat === "NONE";
+
+  // "Until done" reminders that come after the date.
+  const chased = Boolean(values.untilDone) && values.startDate !== "" && (values.repeat !== "NONE" || addDays(values.startDate, FOLLOW_UP_DAYS) >= today);
 
   /** Reminders that still fit, offered when every chosen one is already past. */
   const suggestions = () => {
@@ -112,7 +116,11 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
       }
       await refresh();
       onClose();
-      ui.toast(coming.length ? `Saved. You'll be reminded ${describeInstants(coming, settings.timezone)}.` : "Saved, without a reminder.");
+      ui.toast(
+        coming.length
+          ? `Saved. You'll be reminded ${describeInstants(coming, settings.timezone)}${chased ? ", then every day after the date until it is done" : ""}.`
+          : chased ? "Saved. You'll be reminded every day after the date until it is done." : "Saved, without a reminder.",
+      );
     } catch (error) {
       if (error instanceof RequestError && error.field) setErrors({ [error.field.split(".").at(-1)!]: error.message });
       else ui.toast((error as Error).message, { tone: "error" });
@@ -191,17 +199,18 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
           <RulesEditor rules={rules} onChange={(reminders) => set({ reminders })} defaultTime={settings.defaultReminderTime} timed={timed} />
           {errors.reminders && <p role="alert" className="mt-1 text-sm text-danger">{errors.reminders}</p>}
           {over ? (
-            <p className="mt-2 text-sm text-muted">This date has passed, so no reminder will be sent.</p>
+            <p className="mt-2 text-sm text-muted">{chased ? "This date has passed. You'll be reminded every day until it is done." : "This date has passed, so no reminder will be sent."}</p>
           ) : asking ? (
             <TooLate
               suggestions={suggestions().map((s) => ({ label: describeRule(s.rule, settings.defaultReminderTime), use: () => set({ reminders: [s.rule] }) }))}
+              chased={chased}
               onSaveAnyway={() => void save("future", true)}
             />
           ) : (
             coming.length > 0 && (
               <p className="mt-2 flex items-start gap-2 rounded-xl bg-marigold-soft px-3 py-2.5 text-base">
                 <Knot className="shrink-0" />
-                <span className="tabular">You&apos;ll be reminded {describeInstants(coming, settings.timezone)}.</span>
+                <span className="tabular">You&apos;ll be reminded {describeInstants(coming, settings.timezone)}{chased && ", then every day after the date until it is done"}.</span>
               </p>
             )
           )}
@@ -210,6 +219,12 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
               Skipped because {missed.length === 1 ? "its time has" : "their times have"} passed: {missed.map((m) => describeRule(m.rule, settings.defaultReminderTime)).join("; ")}
             </p>
           )}
+          <div className="mt-2.5">
+            <SwitchRow
+              label="Keep reminding until done" checked={values.untilDone ?? false} onChange={(untilDone) => set({ untilDone })}
+              hint="After the date, one reminder a day for up to 7 days. It stops when you tap Mark as done."
+            />
+          </div>
         </fieldset>
 
         <Field label="Category">
@@ -259,16 +274,16 @@ function Form({ open, start, settings, onClose }: { open: boolean; start: FormSt
   );
 }
 
-function TooLate({ suggestions, onSaveAnyway }: { suggestions: { label: string; use: () => void }[]; onSaveAnyway: () => void }) {
+function TooLate({ suggestions, chased, onSaveAnyway }: { suggestions: { label: string; use: () => void }[]; chased: boolean; onSaveAnyway: () => void }) {
   return (
     <div role="alert" className="mt-2 rounded-xl bg-marigold-soft p-3.5">
       <p className="text-base font-semibold">These reminder times have already passed</p>
       <p className="mt-0.5 text-base">
-        {suggestions.length ? "Your phone would stay silent. Use one of these instead:" : "The event starts too soon for a reminder."}
+        {!suggestions.length ? "The event starts too soon for a reminder." : chased ? "You would hear nothing until the day after. Add one of these?" : "Your phone would stay silent. Use one of these instead:"}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {suggestions.map((s) => <Button key={s.label} variant="primary" onClick={s.use}>{s.label}</Button>)}
-        <Button className="bg-surface" onClick={onSaveAnyway}>Save without a reminder</Button>
+        <Button className="bg-surface" onClick={onSaveAnyway}>{chased ? "Save anyway" : "Save without a reminder"}</Button>
       </div>
     </div>
   );
