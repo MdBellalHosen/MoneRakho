@@ -130,3 +130,11 @@ export interface ChatMessageDto {
 export interface DeleteResult {
   undo: UndoDelete;
 }
+
+/** What a restore adds, and what was already in the app. */
+export interface RestoreDto {
+  exportedAt: string;
+  events: { add: number; same: number };
+  notes: { add: number; same: number };
+  categories: number;
+}

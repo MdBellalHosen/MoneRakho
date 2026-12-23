@@ -173,6 +173,7 @@ test("keeps strangers out", async ({ playwright, baseURL }) => {
   expect(signUp.ok()).toBe(false);
   expect((await stranger.post("/api/cron/reminders")).status()).toBe(401);
   expect((await stranger.post("/api/cron/reminders", { headers: { Authorization: `Bearer ${CRON_SECRET}` } })).status()).toBe(200);
+  expect((await stranger.post("/api/restore", { data: {} })).status()).toBe(401);
   // Another website cannot use the open login.
   const crossSite = await page.request.post("/api/chat/quick", { data: { kind: "today" }, headers: { Origin: "https://evil.example" } });
   expect(crossSite.status()).toBe(403);
@@ -185,6 +186,29 @@ test("downloads a full export", async () => {
   const ics = await (await page.request.get("/api/export?format=ics")).text();
   expect(ics).toContain("BEGIN:VEVENT");
   expect(ics).toContain("SUMMARY:বিয়ে");
+});
+
+test("restores a deleted event from a copy, and refuses another file", async ({}, info) => {
+  const title = `Copy ${info.project.name}`;
+  const { id } = await (await page.request.post("/api/events", { data: { title, startDate: inDays(12), reminders: [{ kind: "DAYS", daysBefore: 1 }] } })).json();
+  const file = await (await page.request.get("/api/export?format=json")).body();
+  await page.request.delete(`/api/events/${id}?scope=future&date=${inDays(12)}`);
+
+  await page.goto("/settings");
+  const input = page.getByLabel("Copy to restore");
+  await input.setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(page.getByText(/not a copy from MoneRakho/)).toBeVisible();
+
+  await input.setInputFiles({ name: "copy.json", mimeType: "application/json", buffer: file });
+  const sheet = page.getByRole("dialog", { name: "Restore from a copy" });
+  await expect(sheet.getByText("This adds 1 event.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText("Restored 1 event.")).toBeVisible();
+  expect((await page.request.get(`/api/events/${id}`)).status()).toBe(200);
+
+  await input.setInputFiles({ name: "copy.json", mimeType: "application/json", buffer: file });
+  await expect(sheet.getByText("Everything in this copy is already in the app.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).last().click();
 });
 
 test("stays readable offline", async () => {
