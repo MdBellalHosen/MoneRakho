@@ -21,7 +21,7 @@ export const pushConfigured = () =>
   Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT);
 
 export const appUrl = () =>
-  (process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/$/, "");
+  (process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/$/, "");
 
 /**
  * Declarative Web Push format. iOS 18.4 and newer can show it without a service worker,
