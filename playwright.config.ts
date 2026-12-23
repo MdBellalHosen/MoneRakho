@@ -31,7 +31,6 @@ export default defineConfig({
     env: {
       DATABASE_URL: process.env.TEST_DATABASE_URL,
       BETTER_AUTH_URL: url,
-      NEXT_PUBLIC_APP_URL: url,
       BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-e2e",
       CRON_SECRET,
       GEMINI_API_KEY: "test",

@@ -97,7 +97,7 @@ async function main() {
   const resend = await askKey("RESEND_API_KEY", "Resend key, from resend.com");
 
   console.log("\n4. Address of your site on Vercel");
-  const oldSite = read(".env.vercel").NEXT_PUBLIC_APP_URL || "https://mone-rakho.vercel.app";
+  const oldSite = read(".env.vercel").BETTER_AUTH_URL || "https://mone-rakho.vercel.app";
   let site = "";
   while (!/^https:\/\/[^/\s"]+$/.test(site)) {
     const answer = (await ask(`   Address (Enter for ${oldSite}): `)) || oldSite;
@@ -123,10 +123,9 @@ async function main() {
     GEMINI_API_KEY: gemini,
     RESEND_API_KEY: resend,
     BETTER_AUTH_URL: "http://localhost:3000",
-    NEXT_PUBLIC_APP_URL: "http://localhost:3000",
   };
   write(".env", values);
-  write(".env.vercel", { ...values, BETTER_AUTH_URL: site, NEXT_PUBLIC_APP_URL: site });
+  write(".env.vercel", { ...values, BETTER_AUTH_URL: site });
   console.log("\nSaved .env (for this computer) and .env.vercel (for Vercel).\n\n5. Creating the tables");
 
   if (!run(["node_modules/prisma/build/index.js", "migrate", "deploy"])) {

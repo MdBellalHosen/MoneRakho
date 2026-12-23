@@ -74,7 +74,6 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 | `DIRECT_URL` | Supabase direct or session connection string, used for migrations | Yes |
 | `BETTER_AUTH_SECRET` | From `npm run keys:generate` | Yes |
 | `BETTER_AUTH_URL` | `https://YOUR-APP.vercel.app` | No |
-| `NEXT_PUBLIC_APP_URL` | Same as above | No |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | From `npm run keys:generate` | No |
 | `VAPID_PRIVATE_KEY` | From `npm run keys:generate` | Yes |
 | `VAPID_SUBJECT` | `mailto:you@example.com` | No |
@@ -117,7 +116,7 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 1. Push the project to GitHub.
 2. In Vercel, choose **Add New → Project** and import the repo.
 3. Under **Environment Variables**, press **Import .env**, choose `.env.vercel`, and set the environment to **Production**. Then deploy.
-4. If the live URL is different from the one you gave in `npm run setup`, correct `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL`, then deploy again.
+4. If the live URL is different from the one you gave in `npm run setup`, correct `BETTER_AUTH_URL`, then deploy again. Login does not work until the address is right.
 5. Run `npm run db:deploy` and `npm run admin:create` with the live database in `.env`. If you already did this in section 2 with the same database, skip it.
 
 ### After an update

@@ -59,8 +59,8 @@ async function main() {
     need(/^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/.test(env.VAPID_SUBJECT ?? "") && !env.VAPID_SUBJECT!.endsWith("@example.com"), "VAPID_SUBJECT is not your address. Apple can refuse notifications without it");
     return "set";
   });
-  await check("App address", "Both must be the same address, without a slash at the end.", () => {
-    need(env.BETTER_AUTH_URL && env.BETTER_AUTH_URL === env.NEXT_PUBLIC_APP_URL, "BETTER_AUTH_URL and NEXT_PUBLIC_APP_URL are different or missing");
+  await check("App address", "Set BETTER_AUTH_URL to the exact address of the site, without a slash at the end.", () => {
+    need(env.BETTER_AUTH_URL, "BETTER_AUTH_URL is missing");
     need(!env.BETTER_AUTH_URL.endsWith("/"), "the address ends with a slash");
     return env.BETTER_AUTH_URL;
   });
@@ -107,13 +107,19 @@ async function main() {
     return "test email sent. Look in spam too";
   });
 
-  const site = (process.argv.find((a) => a.startsWith("https://")) ?? env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const site = (process.argv.find((a) => a.startsWith("https://")) ?? env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
   if (site.startsWith("https://")) {
     console.log("\nLive site");
     await check("Login page", "Open the deployment log on Vercel.", async () => {
       const { status } = await fetch(`${site}/login`);
       need(status === 200, `${site}/login answered ${status}`);
       return "opens";
+    });
+    await check("Address on Vercel", `Set BETTER_AUTH_URL to ${site} on Vercel, then deploy again.`, async () => {
+      // Signing out without a login changes nothing, but it is refused when the site expects another address.
+      const { status } = await fetch(`${site}/api/auth/sign-out`, { method: "POST", headers: { Origin: site, Cookie: "check=1", "Content-Type": "application/json" }, body: "{}" });
+      need(status !== 403, "the site expects a different address, so login does not work");
+      return "correct";
     });
     await check("Reminder check", "CRON_SECRET must be the same in .env and on Vercel. After a change on Vercel, deploy again.", async () => {
       const response = await fetch(`${site}/api/cron/reminders`, { method: "POST", headers: { Authorization: `Bearer ${env.CRON_SECRET}` } });

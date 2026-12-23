@@ -26,7 +26,8 @@ export function LoginForm() {
     setError(
       error.status === 429 ? "Too many tries. Wait 15 minutes, then try again."
         : error.status === 401 ? "The email or password is wrong."
-          : "The server cannot be reached. Try again.",
+          : error.status === 403 ? "This site is set up for another address. Set BETTER_AUTH_URL to the address you see in the browser, then deploy again."
+            : "The server cannot be reached. Try again.",
     );
   }
 
