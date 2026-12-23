@@ -77,6 +77,9 @@ export interface SettingsDto {
   emailMode: "ALWAYS" | "ON_FAILURE";
   weekStart: 0 | 1 | 6;
   chatCanReadNotes: boolean;
+  weeklyBackup: boolean;
+  backupSentAt: string | null;
+  backupError: string | null;
   categories: CategoryDto[];
   emailReady: boolean;
   pushReady: boolean;

@@ -174,6 +174,7 @@ test("keeps strangers out", async ({ playwright, baseURL }) => {
   expect((await stranger.post("/api/cron/reminders")).status()).toBe(401);
   expect((await stranger.post("/api/cron/reminders", { headers: { Authorization: `Bearer ${CRON_SECRET}` } })).status()).toBe(200);
   expect((await stranger.post("/api/restore", { data: {} })).status()).toBe(401);
+  expect((await stranger.post("/api/backup")).status()).toBe(401);
   // Another website cannot use the open login.
   const crossSite = await page.request.post("/api/chat/quick", { data: { kind: "today" }, headers: { Origin: "https://evil.example" } });
   expect(crossSite.status()).toBe(403);
@@ -209,6 +210,29 @@ test("restores a deleted event from a copy, and refuses another file", async ({}
   await input.setInputFiles({ name: "copy.json", mimeType: "application/json", buffer: file });
   await expect(sheet.getByText("Everything in this copy is already in the app.")).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).last().click();
+});
+
+test("emails a weekly copy, starting at once, and the file can be restored", async () => {
+  await page.goto("/settings");
+  const toggle = page.getByRole("switch", { name: /Email me a copy every Sunday/ });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(page.getByText("Weekly copy is on. The first one is in your email.")).toBeVisible();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText(/^Last copy:/)).toBeVisible();
+
+  const mail = await (await page.request.get("http://localhost:3199/emails")).json();
+  expect(mail).toMatchObject({ to: ADMIN.email, subject: "Your weekly MoneRakho copy", attachments: [{ filename: `monerakho-${today}.json` }] });
+  const file = Buffer.from(mail.attachments[0].content, "base64");
+  expect(JSON.parse(file.toString()).events.length).toBeGreaterThan(0);
+  await page.getByLabel("Copy to restore").setInputFiles({ name: "mail.json", mimeType: "application/json", buffer: file });
+  const sheet = page.getByRole("dialog", { name: "Restore from a copy" });
+  await expect(sheet.getByText("Everything in this copy is already in the app.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).last().click();
+
+  await toggle.click();
+  await expect(page.getByText("Weekly copy is off.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send one now" })).toBeHidden();
 });
 
 test("stays readable offline", async () => {

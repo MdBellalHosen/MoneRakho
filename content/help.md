@@ -31,7 +31,7 @@ Open the event and tap "Remind me again". Choose in 1 hour, this evening at 6:00
 Open Home and tap the bell to see what was sent, when, and whether anything failed.
 
 ## Weekly summary
-Every Sunday at 9:00 AM the app sends a summary of the week. On the first Sunday of the month it also reminds you to download a backup. If it does not arrive, notifications are not working, so check them before you miss something.
+Every Sunday at 9:00 AM the app sends a summary of the week. If the weekly copy by email is off, it also reminds you to download a backup on the first Sunday of the month. If it does not arrive, notifications are not working, so check them before you miss something.
 
 ## Repeating events
 In the event form, set "Repeat" to daily, weekly, monthly or yearly. You can also set an end date. A monthly event on the 31st uses the last day of shorter months. When you edit or delete a repeating event, the app asks if you mean only this one, or this one and all future ones.
@@ -71,6 +71,7 @@ Open Settings, then Appearance, and choose Light, Dark or Same as phone.
 
 ## Export or back up data
 Open Settings, then "Your data". Download everything as a JSON file, or only the events as an .ics file that other calendar apps can open.
+To get a copy without thinking about it, open Settings, "Your data", and turn on "Email me a copy every Sunday". The first copy is sent at once, then one every Sunday at 9:00 AM. "Send one now" sends another. The file contains all notes, also the private ones. It is off until you turn it on.
 To bring data back, open Settings, "Your data", "Restore from a copy" and choose the JSON file. The app shows what will be added before it saves anything. It adds what is missing, including things deleted after the copy was made. It never changes or removes what is in the app now. Settings, devices and chat messages are not restored. The .ics file cannot be used for this.
 
 ## Offline

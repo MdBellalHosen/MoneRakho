@@ -122,7 +122,9 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 
 ### After an update
 
-When an update adds a folder in `prisma/migrations`, run `npm run db:deploy` with the live database in `.env` **before** you merge or deploy it.
+Database changes need no extra step. The build command in `vercel.json` applies new folders in `prisma/migrations` to the live database after a successful production build, just before the new version goes live. If that step fails, the deployment fails and the old version stays online. Preview deployments never change the database.
+
+The old version runs on the new tables for a moment, so a migration may only **add** things. Remove a column one release after the code stopped using it.
 
 ### Region
 
@@ -215,7 +217,7 @@ It uses the keys in your `.env`, so they must be the same as on Vercel. Then tes
 ├── app/
 │   ├── (auth)/login/
 │   ├── (app)/                 # home, calendar, events, notes, chat, notifications, settings
-│   ├── api/                   # events, notes, push, chat, export, restore, cron/reminders
+│   ├── api/                   # events, notes, push, chat, export, restore, backup, cron/reminders
 │   └── manifest.ts            # makes the site installable
 ├── components/                # ui, calendar, events, notes, chat, home, settings
 ├── content/help.md            # what the chat knows about using the app

@@ -192,6 +192,8 @@ The first screen answers one question: what do I need to remember?
 
 Notifications (status, test button, devices, email copy), default reminders, categories, week start, theme (light, dark, same as phone), chat access to notes, export data (JSON and .ics), password, log out.
 
+**Weekly copy by email.** A switch in Settings, off by default. When it is on, the same JSON file is emailed every Sunday at 9:00 AM, and once right after turning it on. A failed copy is tried again every hour, and Settings shows the reason. While it works, the monthly backup reminder is not shown.
+
 **Restore from a copy.** The JSON export can be loaded again in Settings. The app first shows what would be added, and saves only after I tap **Restore**. It adds what is missing, including things deleted after the copy was made. It never changes or removes anything that is in the app now, and never sends reminders for dates that have passed.
 
 ---
@@ -398,6 +400,7 @@ Checked on 22 December 2026. Check again before launch.
 | `/api/push/test` | POST | Test notification |
 | `/api/chat`, `/api/chat/quick` | GET, POST, DELETE | Chat, and the quick buttons that use no AI |
 | `/api/export` | GET | JSON or .ics |
+| `/api/backup` | POST | Email a copy now |
 | `/api/restore` | POST | Load a JSON export. `?check=1` only says what would be added |
 | `/api/cron/reminders` | POST | Called by both schedulers |
 
@@ -497,7 +500,7 @@ Checked items were tested on a computer. The others need the live site and a rea
 | Both schedulers stop | Home shows a red warning if the last check is more than 1 hour old. The Sunday summary will also be missing |
 | Supabase project is paused | Steady activity prevents it. A paused project can be restored from the dashboard |
 | Gemini model is removed or its limit changes | Model name is an environment variable, quick buttons work without AI |
-| Data loss | Reminder to download a copy in the first Sunday summary of each month. Export from Settings at any time, and restore the file there |
+| Data loss | Weekly copy by email when switched on. Otherwise a reminder to download a copy in the first Sunday summary of each month. Export from Settings at any time, and restore the file there |
 
 ---
 

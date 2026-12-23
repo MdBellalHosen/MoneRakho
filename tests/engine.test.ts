@@ -14,6 +14,7 @@ const notes = await import("@/lib/notes");
 const { runReminders } = await import("@/lib/reminders/run");
 const { runTool } = await import("@/lib/ai/tools");
 const { getSettings } = await import("@/lib/settings");
+const { sendBackup } = await import("@/lib/weekly-backup");
 const { eventInput } = await import("@/lib/schemas");
 const { exportData, previewRestore, readCopy, restoreCopy } = await import("@/lib/backup");
 
@@ -39,7 +40,8 @@ describe.skipIf(!url)("reminder engine", () => {
       `TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","ChecklistItem","CronRun","WeeklySummary","ChatMessage","PushDevice" CASCADE`,
     );
     await db.settings.update({
-      where: { id: 1 }, data: { emailMode: "ALWAYS", chatCanReadNotes: false, defaultReminderTime: "09:00", remindersSeenAt: at("2026-01-01") },
+      where: { id: 1 }, data: { emailMode: "ALWAYS", chatCanReadNotes: false, defaultReminderTime: "09:00", remindersSeenAt: at("2026-01-01"),
+        weeklyBackup: false, backupSentAt: null, backupTriedAt: null, backupError: null },
     });
   });
   afterAll(() => db.$disconnect());
@@ -366,4 +368,74 @@ describe.skipIf(!url)("reminder engine", () => {
     expect([await db.event.count(), await db.note.count(), await db.checklistItem.count()]).toEqual([2000, 2000, 2000]);
     expect(await db.reminder.count()).toBe(4000);
   }, 30_000);
+
+  // ───────────── Weekly copy by email ─────────────
+
+  type Mail = { subject: string; key: string; attachment?: { filename: string; text: string } };
+  const copies = (s: ReturnType<typeof senders>) => s.email.mock.calls.map(([mail]) => mail as Mail).filter((mail) => mail.attachment);
+  const turnOn = (more = {}) => db.settings.update({ where: { id: 1 }, data: { weeklyBackup: true, ...more } });
+  const run = (now: Date, s: ReturnType<typeof senders>) => (vi.setSystemTime(now), runReminders("test", now, s));
+
+  it("emails one copy every Sunday, and the file restores everything", async () => {
+    const wedding = await events.createEvent(input());
+    await notes.createNote({ title: "গোপন", isPrivate: true });
+    await turnOn({ backupSentAt: dhaka("2026-12-23", "15:00") });
+    const s = senders();
+
+    await run(dhaka("2026-12-27", "08:45"), s);
+    expect(copies(s)).toHaveLength(0);
+    // Both schedulers at the same moment, then again later.
+    await Promise.all([run(dhaka("2026-12-27", "09:00"), s), run(dhaka("2026-12-27", "09:00"), s)]);
+    await run(dhaka("2026-12-27", "10:15"), s);
+    await run(dhaka("2027-01-02", "23:45"), s);
+    expect(copies(s)).toHaveLength(1);
+    expect(copies(s)[0]).toMatchObject({ subject: "Your weekly MoneRakho copy", attachment: { filename: "monerakho-2026-12-27.json" } });
+    await run(dhaka("2027-01-03", "09:00"), s);
+    expect(copies(s)).toHaveLength(2);
+
+    await wipe();
+    await restoreCopy(readCopy(JSON.parse(copies(s)[0].attachment!.text)));
+    expect((await events.getEvent(wedding.id)).title).toBe("Rafi's wedding");
+    expect((await notes.findNotes()).map((n) => [n.title, n.isPrivate])).toEqual([["গোপন", true]]);
+  });
+
+  it("tries a failed copy again every hour, keeps the reason, and does not repeat the summary", async () => {
+    await turnOn({ backupSentAt: dhaka("2026-12-20", "09:00") });
+    const down = senders({ email: false });
+    await run(dhaka("2026-12-27", "09:00"), down);
+    await run(dhaka("2026-12-27", "09:15"), down);
+    expect(copies(down)).toHaveLength(1);
+    expect((await getSettings()).backupError).toBe("Email failed");
+
+    const up = senders();
+    await run(dhaka("2026-12-27", "10:00"), up);
+    expect(copies(up)).toHaveLength(1);
+    expect(up.push).not.toHaveBeenCalled();
+    expect(await getSettings()).toMatchObject({ backupError: null, backupSentAt: dhaka("2026-12-27", "10:00") });
+    // Every try has its own key, because Resend refuses a used key with a changed file.
+    expect(copies(up)[0].key).not.toBe(copies(down)[0].key);
+  });
+
+  it("sends no copy while it is off, and asks for a manual one only then", async () => {
+    const s = senders();
+    await run(dhaka("2027-01-03", "09:00"), s);
+    expect(copies(s)).toHaveLength(0);
+    expect(s.push.mock.calls[0][0].body).toContain("Monthly backup");
+
+    await db.weeklySummary.deleteMany();
+    await turnOn({ backupSentAt: dhaka("2026-12-27", "09:00") });
+    const on = senders();
+    await run(dhaka("2027-01-03", "09:00"), on);
+    expect(on.push.mock.calls[0][0].body).not.toContain("Monthly backup");
+  });
+
+  it("can send a copy at once, and then waits until Sunday", async () => {
+    await turnOn();
+    const s = senders();
+    const now = dhaka("2026-12-23", "15:00");
+    vi.setSystemTime(now);
+    expect(await sendBackup("Asia/Dhaka", now, s.email)).toBeNull();
+    await run(dhaka("2026-12-24", "09:00"), s);
+    expect(copies(s)).toHaveLength(1);
+  });
 });

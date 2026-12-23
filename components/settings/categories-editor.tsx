@@ -23,8 +23,8 @@ export function CategoriesEditor({ categories, onChanged }: { categories: Catego
         {categories.map((c) => (
           <li key={c.id}>
             {open === c.id ? <Editor category={c} onDone={close} onCancel={() => setOpen(null)} /> : (
-              <button type="button" onClick={() => setOpen(c.id)} aria-label={`Edit ${c.name}`} className="flex min-h-12 w-full items-center gap-3 rounded-xl text-left hover:bg-sunken">
-                <CategoryIcon category={c} /><span className="flex-1 text-base">{c.name}</span><span className="pr-2 text-sm font-semibold text-primary">Edit</span>
+              <button type="button" onClick={() => setOpen(c.id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl text-left hover:bg-sunken">
+                <CategoryIcon category={c} /><span className="flex-1 text-base">{c.name}</span>{" "}<span className="pr-2 text-sm font-semibold text-primary">Edit</span>
               </button>
             )}
           </li>
