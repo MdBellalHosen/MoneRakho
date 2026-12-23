@@ -215,7 +215,7 @@ It uses the keys in your `.env`, so they must be the same as on Vercel. Then tes
 ├── app/
 │   ├── (auth)/login/
 │   ├── (app)/                 # home, calendar, events, notes, chat, notifications, settings
-│   ├── api/                   # events, notes, push, chat, export, cron/reminders
+│   ├── api/                   # events, notes, push, chat, export, restore, cron/reminders
 │   └── manifest.ts            # makes the site installable
 ├── components/                # ui, calendar, events, notes, chat, home, settings
 ├── content/help.md            # what the chat knows about using the app

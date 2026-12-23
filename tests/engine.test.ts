@@ -15,6 +15,7 @@ const { runReminders } = await import("@/lib/reminders/run");
 const { runTool } = await import("@/lib/ai/tools");
 const { getSettings } = await import("@/lib/settings");
 const { eventInput } = await import("@/lib/schemas");
+const { exportData, previewRestore, readCopy, restoreCopy } = await import("@/lib/backup");
 
 const at = (iso: string) => new Date(iso);
 const dhaka = (date: string, time: string) => new Date(`${date}T${time}:00+06:00`);
@@ -260,4 +261,109 @@ describe.skipIf(!url)("reminder engine", () => {
     expect(ctx.draft).toMatchObject({ title: "Doctor", date: "2027-01-02", startTime: "17:00" });
     expect(await db.event.count()).toBe(1);
   });
+
+  // ───────────── Export and restore ─────────────
+
+  /** The file as it is on disk: dates are text, and nothing is typed. */
+  const download = async () => JSON.parse(JSON.stringify(await exportData()));
+  const wipe = () => db.$executeRawUnsafe(`TRUNCATE "Event","Note","Reminder","ReminderRule","EventException","ChecklistItem" CASCADE`);
+  const withoutIds = (file: { events: { rules: object[]; exceptions: object[] }[]; notes: { items: object[] }[] }) =>
+    JSON.parse(JSON.stringify({ events: file.events, notes: file.notes }, (key, value) => (key === "updatedAt" ? undefined : value)), (_, value) => {
+      if (value?.kind || value?.occurrenceDate || value?.noteId) delete value.id;
+      return value;
+    });
+
+  it("brings everything back after the database was lost", async () => {
+    const wedding = await events.createEvent(input({ categoryId: "cat_bills", description: "উপহার নিতে হবে" }));
+    const bill = await events.createEvent(input({ title: "Bill", startDate: "2026-10-31", allDay: true, startTime: null, repeat: "MONTHLY", reminders: [days(1), { ...days(3), timeOfDay: "18:30" }] }));
+    await events.deleteEvent(bill.id, "one", "2026-11-30");
+    const { id: noteId } = await notes.createNote({ title: "Gift list", eventId: wedding.id, isPrivate: true, tags: ["gift"], items: [{ text: "শাড়ি", done: true }, { text: "Card", done: false }] });
+    await notes.createNote({ title: "Old", archived: true });
+    const [file, before, billBefore] = [await download(), await pending(wedding.id), await pending(bill.id)];
+
+    await wipe();
+    expect(await previewRestore(readCopy(file))).toMatchObject({ events: { add: 2, same: 0 }, notes: { add: 2, same: 0 }, categories: 0 });
+    expect(await db.event.count()).toBe(0);
+
+    await restoreCopy(readCopy(file));
+    expect(withoutIds(await download())).toEqual(withoutIds(file));
+    expect(await pending(wedding.id)).toEqual(before);
+    expect(await pending(bill.id)).toEqual(billBefore);
+    expect(billBefore.length).toBeGreaterThan(0);
+    expect(await notes.getNote(noteId)).toMatchObject({ isPrivate: true, eventId: wedding.id, items: [{ text: "শাড়ি", done: true }, { text: "Card", done: false }] });
+  });
+
+  it("restores twice at the same time without copies, and never changes what is here", async () => {
+    const kept = await events.createEvent(input());
+    const gone = await events.createEvent(input({ title: "Deleted by mistake" }));
+    const { id: noteId } = await notes.createNote({ title: "List", items: [{ text: "Milk", done: false }] });
+    const linked = await notes.createNote({ title: "Still here", eventId: gone.id });
+    const file = await download();
+
+    await events.updateEvent(kept.id, "future", "2026-12-30", input({ title: "New title" }));
+    await events.deleteEvent(gone.id, "future", "2026-12-30");
+    await notes.deleteNote(noteId);
+
+    const results = await Promise.all([restoreCopy(readCopy(file)), restoreCopy(readCopy(file))]);
+    expect(results.map((r) => r.events.add).sort()).toEqual([0, 1]);
+    expect((await db.event.findMany({ where: { deletedAt: null }, orderBy: { title: "asc" } })).map((e) => e.title)).toEqual(["Deleted by mistake", "New title"]);
+    expect(await db.reminderRule.count({ where: { eventId: gone.id } })).toBe(2);
+    expect(await pending(gone.id)).toHaveLength(2);
+    expect((await notes.getNote(noteId)).items).toEqual([{ text: "Milk", done: false }]);
+    expect((await notes.getNote(linked.id)).eventId).toBe(gone.id);
+  });
+
+  it("does not send old reminders after a restore", async () => {
+    await events.createEvent(input());
+    const file = await download();
+    await wipe();
+    const later = dhaka("2026-12-28", "12:00");
+    vi.setSystemTime(later);
+    await restoreCopy(readCopy(file), later);
+    const s = senders();
+    await runReminders("test", later, s);
+    expect(s.push).not.toHaveBeenCalled();
+    await runReminders("test", dhaka("2026-12-29", "09:00"), s);
+    expect(s.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the category when its id changed, and adds one that is missing", async () => {
+    await events.createEvent(input({ categoryId: "cat_bills" }));
+    const file = await download();
+    await wipe();
+    file.categories = undefined;
+    file.events[0].category = { ...file.events[0].category, id: "other_id", name: "bills" };
+    file.events.push({ ...file.events[0], id: "second", category: { id: "cat_travel_x", name: "Travel X", colorKey: "nope", icon: "nope", order: 0 } });
+    expect((await restoreCopy(readCopy(file))).categories).toBe(1);
+    expect((await db.event.findMany({ orderBy: { id: "desc" } })).map((e) => e.categoryId).sort()).toEqual(["cat_bills", "cat_travel_x"]);
+    await db.event.deleteMany();
+    await db.category.delete({ where: { id: "cat_travel_x" } });
+  });
+
+  it("refuses a wrong or damaged file, and saves nothing", async () => {
+    await events.createEvent(input());
+    const file = await download();
+    await wipe();
+    for (const wrong of [null, [], {}, { events: [], notes: [] }, "x"]) expect(() => readCopy(wrong)).toThrow("not a copy from MoneRakho");
+    const damaged = structuredClone(file);
+    damaged.events[0].startDate = "2026-02-31";
+    expect(() => readCopy(damaged)).toThrow(/^Event 1 in this file is damaged: Choose a date that exists/);
+    const odd = structuredClone(file);
+    odd.events[0].id = "../../x";
+    expect(() => readCopy(odd)).toThrow("Event 1 in this file is damaged");
+    expect(await db.event.count()).toBe(0);
+  });
+
+  it("restores a large copy", async () => {
+    await events.createEvent(input());
+    const file = await download();
+    await wipe();
+    file.events = Array.from({ length: 2000 }, (_, i) => ({ ...file.events[0], id: `e${i}` }));
+    file.notes = Array.from({ length: 2000 }, (_, i) => ({ id: `n${i}`, title: `Note ${i}`, body: "", pinned: false, tags: [], isPrivate: false, eventId: `e${i}`, createdAt: file.exportedAt, updatedAt: file.exportedAt, items: [{ text: "a", done: false }] }));
+    const started = performance.now();
+    await restoreCopy(readCopy(file));
+    expect(performance.now() - started).toBeLessThan(15_000);
+    expect([await db.event.count(), await db.note.count(), await db.checklistItem.count()]).toEqual([2000, 2000, 2000]);
+    expect(await db.reminder.count()).toBe(4000);
+  }, 30_000);
 });

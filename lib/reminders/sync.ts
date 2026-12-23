@@ -1,6 +1,7 @@
 import { HORIZON_DAYS, MAX_DAYS_BEFORE } from "../config";
 import { addDays, localNow } from "../dates";
 import type { Tx } from "../db";
+import type { Prisma } from "../generated/prisma/client";
 import { isOccurrence, occurrencesBetween } from "../recurrence";
 import type { ReminderRuleInput } from "../schemas";
 import { remindAt, usefulUntil, type Clock } from "./rules";
@@ -57,12 +58,16 @@ export async function syncEventReminders(tx: Tx, eventId: string, clock: Clock, 
   return rows;
 }
 
-/** Adds reminders for repeating events as new dates come within the horizon. */
-export async function extendRepeatingEvents(tx: Tx, clock: Clock, now = new Date()) {
-  const events = await tx.event.findMany({ where: { deletedAt: null, repeat: { not: "NONE" } }, include });
+/** Adds the missing future reminders of every matching event. */
+export async function createReminders(tx: Tx, where: Prisma.EventWhereInput, clock: Clock, now = new Date()) {
+  const events = await tx.event.findMany({ where: { ...where, deletedAt: null }, include });
   const rows = events.flatMap((event) =>
     buildRows({ ...event, exceptions: event.exceptions.map((e) => e.occurrenceDate) }, clock, now, new Set()),
   );
   if (rows.length === 0) return 0;
   return (await tx.reminder.createMany({ data: rows, skipDuplicates: true })).count;
 }
+
+/** Adds reminders for repeating events as new dates come within the horizon. */
+export const extendRepeatingEvents = (tx: Tx, clock: Clock, now = new Date()) =>
+  createReminders(tx, { repeat: { not: "NONE" } }, clock, now);

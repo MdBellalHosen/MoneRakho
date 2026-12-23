@@ -71,6 +71,7 @@ Open Settings, then Appearance, and choose Light, Dark or Same as phone.
 
 ## Export or back up data
 Open Settings, then "Your data". Download everything as a JSON file, or only the events as an .ics file that other calendar apps can open.
+To bring data back, open Settings, "Your data", "Restore from a copy" and choose the JSON file. The app shows what will be added before it saves anything. It adds what is missing, including things deleted after the copy was made. It never changes or removes what is in the app now. Settings, devices and chat messages are not restored. The .ics file cannot be used for this.
 
 ## Offline
 Without internet you can still read events and notes you opened before. Adding and editing needs internet.
