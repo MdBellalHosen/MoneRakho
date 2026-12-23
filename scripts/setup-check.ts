@@ -129,7 +129,7 @@ async function main() {
     if (connected)
       for (const [source, label, fix] of [
         ["vercel", "Main schedule", "It runs every 15 minutes after a production deploy. Wait 30 minutes, then check the schedules of your project on Vercel."],
-        ["supabase", "Backup schedule", "It runs every hour at :07. Run the SQL from README section 5 in Supabase."],
+        ["supabase", "Backup schedule", `It runs every hour at :07. Run npm run setup:backup -- ${site}`],
       ] as const)
         await check(label, fix, async () => {
           const run = await db.cronRun.findFirst({ where: { source, error: null }, orderBy: { startedAt: "desc" } });
