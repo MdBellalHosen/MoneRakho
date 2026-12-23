@@ -56,13 +56,11 @@ Create the Resend account with the email address that should receive reminders. 
 git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git
 cd YOUR-REPO
 npm install
-cp .env.example .env
-npm run keys:generate   # prints VAPID keys and random secrets for .env
-npm run db:deploy       # creates the tables
-npm run admin:create    # asks for your email and password
-npm run setup:check     # says what is missing and how to fix it
+npm run setup    # asks a few questions and does the rest
 npm run dev
 ```
+
+`npm run setup` writes `.env` for this computer and `.env.vercel` for Vercel, creates the tables and the admin, and checks everything. You can run it again to change a value. Neither file goes to GitHub.
 
 Open <http://localhost:3000> and log in.
 
@@ -107,6 +105,7 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 | `npm run db:deploy` | Apply existing migrations to the live database |
 | `npm run admin:create` | Create the admin or reset the password |
 | `npm run keys:generate` | Print new VAPID keys and secrets |
+| `npm run setup` | Guided setup: keys, tables, admin |
 | `npm run setup:check` | Check every key, the database, Gemini, Resend and the live site. Add `-- https://YOUR-APP.vercel.app` for the live site and `--email` for a test email |
 
 `TEST_DATABASE_URL` must be a **separate, empty** PostgreSQL database with the migrations applied. The tests delete everything in it. Never use the live database.
@@ -117,8 +116,8 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 
 1. Push the project to GitHub.
 2. In Vercel, choose **Add New → Project** and import the repo.
-3. Add every variable from section 3, then deploy.
-4. Copy the live URL into `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL`, then deploy again.
+3. Under **Environment Variables**, press **Import .env**, choose `.env.vercel`, and set the environment to **Production**. Then deploy.
+4. If the live URL is different from the one you gave in `npm run setup`, correct `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL`, then deploy again.
 5. Run `npm run db:deploy` and `npm run admin:create` with the live database in `.env`. If you already did this in section 2 with the same database, skip it.
 
 ### After an update
@@ -247,7 +246,7 @@ It uses the keys in your `.env`, so they must be the same as on Vercel. Then tes
 │   └── db.ts
 ├── prisma/                    # schema and migrations
 ├── public/                    # icons, sw.js
-├── scripts/                   # admin:create, keys:generate, setup:check
+├── scripts/                   # setup, setup:check, admin:create, keys:generate
 ├── tests/
 ├── .env.example
 ├── vercel.json
