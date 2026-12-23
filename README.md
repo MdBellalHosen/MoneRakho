@@ -105,6 +105,7 @@ Put these in `.env` on your computer and in **Vercel → Project → Settings �
 | `npm run admin:create` | Create the admin or reset the password |
 | `npm run keys:generate` | Print new VAPID keys and secrets |
 | `npm run setup` | Guided setup: keys, tables, admin |
+| `npm run setup:backup -- https://YOUR-APP.vercel.app` | Turn on the hourly backup schedule in Supabase |
 | `npm run setup:check` | Check every key, the database, Gemini, Resend and the live site. Add `-- https://YOUR-APP.vercel.app` for the live site and `--email` for a test email |
 
 `TEST_DATABASE_URL` must be a **separate, empty** PostgreSQL database with the migrations applied. The tests delete everything in it. Never use the live database.
@@ -152,31 +153,13 @@ Vercel sends `CRON_SECRET` in the `Authorization` header. Use `schedules`, not t
 
 ### Backup schedule
 
-In Supabase, enable the `pg_cron` and `pg_net` extensions. Then run this once in the SQL Editor with your own values:
+Run this once on your computer, with your live address:
 
-```sql
-select vault.create_secret('https://YOUR-APP.vercel.app', 'app_url');
-select vault.create_secret('YOUR_CRON_SECRET', 'cron_secret');
-
-select cron.schedule(
-  'send-reminders-backup',
-  '7 * * * *',
-  $$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'app_url')
-           || '/api/cron/reminders',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' ||
-        (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
-    ),
-    body := '{}'::jsonb
-  );
-  $$
-);
+```bash
+npm run setup:backup -- https://YOUR-APP.vercel.app
 ```
 
-If you change `CRON_SECRET`, update it in Vercel **and** in Supabase Vault, then deploy again.
+It turns on Supabase Cron, saves the address and `CRON_SECRET` encrypted in Supabase Vault, creates an hourly job and tests it. If you change `CRON_SECRET`, change it on Vercel **and** in `.env`, deploy again, then run this again.
 
 ---
 
@@ -245,7 +228,7 @@ It uses the keys in your `.env`, so they must be the same as on Vercel. Then tes
 │   └── db.ts
 ├── prisma/                    # schema and migrations
 ├── public/                    # icons, sw.js
-├── scripts/                   # setup, setup:check, admin:create, keys:generate
+├── scripts/                   # setup, setup:backup, setup:check, admin:create, keys:generate
 ├── tests/
 ├── .env.example
 ├── vercel.json
