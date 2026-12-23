@@ -1,10 +1,11 @@
 import clsx from "clsx";
-import { displayTime, localNow, parts, monthName } from "@/lib/dates";
+import { addDays, displayTime, localNow, parts, monthName, toInstant } from "@/lib/dates";
 import type { ReminderDto } from "@/lib/types";
 
 /**
  * The thread: tying a knot in a thread to remember something (আঁচলে গিঁট).
  * It runs from now to the event, with one marigold knot for each reminder.
+ * Reminders for something that is not done yet come after the event. Only the next one is drawn.
  */
 
 interface Stop {
@@ -19,7 +20,7 @@ interface Stop {
 export interface ThreadProps {
   date: string;
   startTime: string | null;
-  reminders: Pick<ReminderDto, "id" | "at" | "status">[];
+  reminders: Pick<ReminderDto, "id" | "at" | "status" | "followUp">[];
   timezone: string;
   now: Date;
 }
@@ -28,8 +29,9 @@ const dayLabel = (date: string) => `${parts(date).day} ${monthName(date).slice(0
 
 export function Thread({ date, startTime, reminders, timezone, now }: ThreadProps) {
   const today = localNow(now, timezone).date;
+  const nextFollowUp = reminders.find((r) => r.followUp && r.status === "PENDING");
   const knots = reminders
-    .filter((r) => r.status !== "SKIPPED")
+    .filter((r) => r.status !== "SKIPPED" && !(r.followUp && r.status === "PENDING" && r !== nextFollowUp))
     .map((r): Stop => {
       const local = localNow(new Date(r.at), timezone);
       return {
@@ -42,10 +44,13 @@ export function Thread({ date, startTime, reminders, timezone, now }: ThreadProp
       };
     });
   const stops: Stop[] = [
-    ...(date >= today ? [{ key: "now", kind: "now" as const, at: now.getTime(), label: "Now" }] : []),
+    ...(date >= today || nextFollowUp ? [{ key: "now", kind: "now" as const, at: now.getTime(), label: "Now" }] : []),
     ...knots,
+    {
+      key: "event", kind: "event" as const, label: dayLabel(date), sub: startTime ? displayTime(startTime) : "All day",
+      at: (startTime ? toInstant(date, startTime, timezone) : toInstant(addDays(date, 1), "00:00", timezone)).getTime(),
+    },
   ].sort((a, b) => a.at - b.at);
-  stops.push({ key: "event", kind: "event", at: Infinity, label: dayLabel(date), sub: startTime ? displayTime(startTime) : "All day" });
 
   const spoken = [
     ...knots.map((k) => `${k.state === "sent" ? "Reminder sent" : k.state === "failed" ? "Reminder failed" : "Reminder"} ${k.label}, ${k.sub}`),

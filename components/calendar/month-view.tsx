@@ -157,14 +157,14 @@ function MonthGrid({ month, active, selected, today, weekStart, events, notes, w
             {wide ? (
               <span className="flex min-w-0 flex-col gap-0.5">
                 {list.slice(0, list.length > 3 ? 2 : 3).map((e) => (
-                  <span key={e.id} data-event={canMove ? `${e.id} ${e.date}` : undefined} title={canMove ? "Drag to another date" : undefined} className="truncate rounded-md px-1.5 py-0.5 text-left text-[0.8125rem] leading-4 font-semibold" style={tint(e.category?.colorKey)}>{e.title}</span>
+                  <span key={e.id} data-event={canMove ? `${e.id} ${e.date}` : undefined} title={canMove ? "Drag to another date" : undefined} className="truncate rounded-md px-1.5 py-0.5 text-left text-[0.8125rem] leading-4 font-semibold data-done:line-through" data-done={e.done || undefined} style={tint(e.category?.colorKey)}>{e.title}</span>
                 ))}
                 {list.length > 3 && <span className="px-1.5 text-left text-[0.8125rem] leading-4 text-muted">{list.length - 2} more</span>}
                 {hasNote && list.length < 3 && <span className="px-1.5 text-left text-[0.8125rem] leading-4 text-muted">Note</span>}
               </span>
             ) : (
               <span className="flex h-2 items-center gap-0.5">
-                {list.slice(0, 3).map((e) => <span key={e.id} className="size-1.5 rounded-full" style={{ background: colorVar(e.category?.colorKey) }} />)}
+                {list.slice(0, 3).map((e) => <span key={e.id} className={e.done ? "size-1.5 rounded-full opacity-40" : "size-1.5 rounded-full"} style={{ background: colorVar(e.category?.colorKey) }} />)}
                 {hasNote && <span className="h-1 w-2 rounded-full bg-muted" />}
               </span>
             )}

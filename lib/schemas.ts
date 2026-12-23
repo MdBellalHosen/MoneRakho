@@ -47,6 +47,7 @@ export const eventInput = z
     repeat: z.enum(["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]).default("NONE"),
     repeatUntil: localDate.nullish(),
     reminders: reminderRules,
+    untilDone: z.boolean().default(false),
   })
   .superRefine((e, ctx) => {
     if (!e.allDay && !e.startTime)
@@ -97,6 +98,8 @@ export type NotePatch = z.infer<typeof notePatch>;
 
 export const noteView = z.enum(["active", "archive", "deleted"]);
 export type NoteView = z.infer<typeof noteView>;
+
+export const doneInput = z.object({ date: localDate, done: z.boolean() });
 
 export const moveInput = z.object({ date: localDate, to: localDate });
 

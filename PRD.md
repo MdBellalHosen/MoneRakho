@@ -132,6 +132,9 @@ This is the core of the app. Section 6 explains how it works technically.
 | REM-10 | Notification list inside the app, showing what was sent, when, and whether it failed | P1 |
 | REM-11 | Weekly summary every Sunday at 9:00 AM: "3 events this week" | P1 |
 | REM-12 | App icon badge with the number of unread reminders | P2 |
+| REM-13 | "Mark as done" on every event. Stops its waiting reminders. For a repeating event it counts for one date | P1 |
+| REM-14 | "Keep reminding until done", off by default: after the date, one reminder a day for up to 7 days, or until the next date of a repeating event | P1 |
+| REM-15 | Home lists these events under "Not done yet" for 30 days | P1 |
 
 REM-11 has a second purpose. If Sunday's summary does not arrive, I know notifications are broken before I miss something important.
 
@@ -373,11 +376,12 @@ Checked on 22 December 2026. Check again before launch.
 | `User`, `Session`, `Account` | Created by Better Auth |
 | `Settings` | `timezone` (Asia/Dhaka), `defaultReminderTime` (09:00), `defaultReminders`, `emailMode`, `weekStart`, `theme`, `chatCanReadNotes` |
 | `Category` | `name`, `colorKey`, `icon`, `order` |
-| `Event` | `title`, `description`, `location`, `categoryId`, `allDay`, `startDate`, `startTime`, `endTime`, `repeat`, `repeatUntil`, `deletedAt` |
+| `Event` | `title`, `description`, `location`, `categoryId`, `allDay`, `startDate`, `startTime`, `endTime`, `repeat`, `repeatUntil`, `untilDone`, `deletedAt` |
+| `EventDone` | `eventId`, `occurrenceDate`, `doneAt`. A date that is done |
 | `EventException` | `eventId`, `occurrenceDate`. A date removed from a repeating event. "Change this one only" removes the date and creates a separate event |
 | `ReminderRule` | `eventId`, `daysBefore` + `timeOfDay`, or `minutesBefore` |
 | `WeeklySummary` | `weekStart`. One row per summary, so it is sent once |
-| `Reminder` | `ruleId`, `eventId`, `occurrenceDate`, `remindAt` (UTC), `status`, `attempts`, `sentVia`, `sentAt`, `lastError` |
+| `Reminder` | `ruleId`, `eventId`, `occurrenceDate`, `followUp` (days after the event), `remindAt` (UTC), `status`, `attempts`, `sentVia`, `sentAt`, `lastError` |
 | `Note` | `title`, `body`, `pinned`, `color`, `tags`, `noteDate`, `eventId`, `isPrivate`, `archivedAt`, `deletedAt` |
 | `ChecklistItem` | `noteId`, `text`, `done`, `order` |
 | `PushDevice` | `endpoint` (unique), `p256dh`, `auth`, `deviceName`, `lastSuccessAt`, `disabledAt` |
@@ -385,7 +389,7 @@ Checked on 22 December 2026. Check again before launch.
 | `CronRun` | `source`, `startedAt`, `dueCount`, `sentCount`, `failedCount`, `error` |
 
 - `Reminder.status`: `PENDING`, `SENDING`, `SENT`, `SKIPPED`, `FAILED`.
-- Unique key on `Reminder (ruleId, occurrenceDate)`. Index on `(status, remindAt)`.
+- Unique keys on `Reminder (ruleId, occurrenceDate)` and `(eventId, occurrenceDate, followUp)`. Index on `(status, remindAt)`.
 - Event dates are stored as local calendar dates. Only `remindAt` is converted to UTC. This stops an all-day event from moving to the wrong day.
 
 ### 6.6 API
@@ -393,6 +397,7 @@ Checked on 22 December 2026. Check again before launch.
 | Route | Method | Purpose |
 |---|---|---|
 | `/api/events`, `/api/events/[id]` | GET, POST, PATCH, DELETE | Events and their reminder rules |
+| `/api/events/[id]/done` | POST | Mark one date as done, or open it again |
 | `/api/notes`, `/api/notes/[id]` | GET, POST, PATCH, DELETE | Notes and checklists |
 | `/api/reminders`, `/api/reminders/snooze` | GET, POST | Reminder list, snooze |
 | `/api/home`, `/api/settings`, `/api/categories` | GET, POST, PATCH, DELETE | Home screen, settings |

@@ -9,10 +9,12 @@ import type { EventInput, ReminderRuleInput, UndoDelete } from "./schemas";
 import { clockFrom, getSettings } from "./settings";
 import type { CategoryDto, EventDetailDto, OccurrenceDto, ReminderDto } from "./types";
 
-const listInclude = { category: true, exceptions: true } satisfies Prisma.EventInclude;
+const listInclude = { category: true, exceptions: true, done: true } satisfies Prisma.EventInclude;
 type ListedEvent = Prisma.EventGetPayload<{ include: typeof listInclude }>;
 
 const repeating = (e: ListedEvent) => ({ ...e, exceptions: e.exceptions.map((x) => x.occurrenceDate) });
+/** The same event without the dates that are done. */
+const open = (e: ListedEvent) => ({ ...e, exceptions: [...e.exceptions, ...e.done].map((x) => x.occurrenceDate) });
 
 export function toOccurrence(e: ListedEvent, date: LocalDate): OccurrenceDto {
   return {
@@ -25,6 +27,8 @@ export function toOccurrence(e: ListedEvent, date: LocalDate): OccurrenceDto {
     location: e.location,
     repeat: e.repeat,
     category: e.category && (({ id, name, colorKey, icon }) => ({ id, name, colorKey, icon }) as CategoryDto)(e.category),
+    done: e.done.some((d) => d.occurrenceDate === date),
+    untilDone: e.untilDone,
   };
 }
 
@@ -67,7 +71,7 @@ export async function searchEvents(text: string, today: LocalDate, limit = 20): 
   return [...upcoming, ...past].slice(0, limit);
 }
 
-/** Next events from this moment. An event that started earlier today is not "next" any more. */
+/** Next events from this moment. An event that started earlier today, or is done, is not "next" any more. */
 export async function nextEvents(count: number, now = new Date()): Promise<OccurrenceDto[]> {
   const settings = await getSettings();
   const { date: today, time } = localNow(now, settings.timezone);
@@ -78,11 +82,28 @@ export async function nextEvents(count: number, now = new Date()): Promise<Occur
   const over = (e: ListedEvent) => Boolean(e.startTime && (e.endTime ?? e.startTime) < time);
   return events
     .flatMap((e) => {
-      const date = nextOccurrence(repeating(e), over(e) ? addDays(today, 1) : today);
+      const date = nextOccurrence(open(e), over(e) ? addDays(today, 1) : today);
       return date ? [toOccurrence(e, date)] : [];
     })
     .sort(byTime)
     .slice(0, count);
+}
+
+/** "Until done" events whose date passed in the last 30 days, newest first. */
+export async function notDoneEvents(today: LocalDate): Promise<OccurrenceDto[]> {
+  const events = await db.event.findMany({
+    where: { deletedAt: null, untilDone: true, startDate: { lt: today } },
+    include: listInclude,
+  });
+  return events
+    .flatMap((e) => {
+      const date = occurrencesBetween(repeating(e), addDays(today, -30), addDays(today, -1)).at(-1);
+      if (!date || e.done.some((d) => d.occurrenceDate === date)) return [];
+      // Today's date of a repeating event replaces the one that was missed.
+      return e.repeat !== "NONE" && isOccurrence(repeating(e), today) ? [] : [toOccurrence(e, date)];
+    })
+    .sort((a, b) => byTime(b, a))
+    .slice(0, 10);
 }
 
 export const toReminderDto = (r: Prisma.ReminderGetPayload<{ include: { event: true } }>): ReminderDto => ({
@@ -93,6 +114,7 @@ export const toReminderDto = (r: Prisma.ReminderGetPayload<{ include: { event: t
   at: (r.sentAt ?? r.remindAt).toISOString(),
   status: r.status,
   isSnooze: r.isSnooze,
+  followUp: r.followUp,
   sentVia: r.sentVia,
   error: r.lastError,
 });
@@ -118,6 +140,7 @@ export async function getEvent(id: string, date?: LocalDate): Promise<EventDetai
     startDate: event.startDate,
     repeatUntil: event.repeatUntil,
     isFirst: day === event.startDate,
+    doneAt: event.done.find((d) => d.occurrenceDate === day)?.doneAt.toISOString() ?? null,
     rules: event.rules.map(toRuleInput),
     reminders: reminders.map(toReminderDto),
     notes: event.notes.map(toNoteSummary),
@@ -184,6 +207,8 @@ export async function updateEvent(id: string, scope: "one" | "future", date: Loc
           rules: { create: ruleData(input.reminders) },
         },
       });
+      if (single.startDate === date)
+        await tx.eventDone.updateMany({ where: { eventId: id, occurrenceDate: date }, data: { eventId: single.id } });
       await syncEventReminders(tx, id, clock);
       await syncEventReminders(tx, single.id, clock);
       return { id: single.id, date: single.startDate };
@@ -211,6 +236,7 @@ export async function updateEvent(id: string, scope: "one" | "future", date: Loc
       },
     });
     await tx.note.updateMany({ where: { eventId: id }, data: { eventId: next.id } });
+    await tx.eventDone.updateMany({ where: { eventId: id, occurrenceDate: { gte: date } }, data: { eventId: next.id } });
     await syncEventReminders(tx, id, clock);
     await syncEventReminders(tx, next.id, clock);
     return { id: next.id, date: next.startDate };
@@ -224,12 +250,25 @@ export async function updateEvent(id: string, scope: "one" | "future", date: Loc
 export async function moveEvent(id: string, date: LocalDate, to: LocalDate) {
   const event = await db.event.findFirst({ where: { id, deletedAt: null }, include: { rules: true } });
   if (!event) throw new ApiError(404, "This event no longer exists");
-  const { title, description, location, categoryId, allDay, startTime, endTime } = event;
+  const { title, description, location, categoryId, allDay, startTime, endTime, untilDone } = event;
   const moved = await updateEvent(id, "one", date, {
-    title, description, location, categoryId, allDay, startTime, endTime,
+    title, description, location, categoryId, allDay, startTime, endTime, untilDone,
     startDate: to, repeat: "NONE", repeatUntil: null, reminders: event.rules.map(toRuleInput),
   });
   return { ...moved, split: event.repeat !== "NONE" };
+}
+
+/** Marks one date as done, which stops its reminders, or opens it again. */
+export async function setDone(id: string, date: LocalDate, done: boolean) {
+  const clock = clockFrom(await getSettings());
+  await db.$transaction(async (tx) => {
+    const event = await tx.event.findFirst({ where: { id, deletedAt: null }, include: { exceptions: true } });
+    if (!event || !isOccurrence({ ...event, exceptions: event.exceptions.map((e) => e.occurrenceDate) }, date))
+      throw new ApiError(404, "This event no longer exists");
+    if (done) await tx.eventDone.createMany({ data: [{ eventId: id, occurrenceDate: date }], skipDuplicates: true });
+    else await tx.eventDone.deleteMany({ where: { eventId: id, occurrenceDate: date } });
+    await syncEventReminders(tx, id, clock);
+  });
 }
 
 /** Returns what is needed to undo the delete. */

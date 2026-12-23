@@ -56,7 +56,7 @@ function List({ title, items, timezone, empty }: { title: string; items: Reminde
                 <StatusIcon status={r.status} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-base font-semibold">{r.eventTitle}</span>
-                  <span className="tabular block text-sm text-muted">{describeInstant(new Date(r.at), timezone)}, for {shortDate(r.date)}</span>
+                  <span className="tabular block text-sm text-muted">{describeInstant(new Date(r.at), timezone)}, for {shortDate(r.date)}{r.followUp ? ", if it is not done" : ""}</span>
                   {r.status !== "PENDING" && (
                     <span className={clsx("block text-sm", r.status === "FAILED" ? "text-danger" : "text-muted")}>
                       {r.status === "SENT" ? VIA[r.sentVia ?? ""] ?? "Sent" : r.status === "FAILED" ? `Not delivered. ${r.error ?? ""}` : `Skipped. ${r.error ?? ""}`}

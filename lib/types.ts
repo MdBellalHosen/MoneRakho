@@ -22,6 +22,9 @@ export interface OccurrenceDto {
   location: string;
   repeat: RepeatKind;
   category: CategoryDto | null;
+  done: boolean;
+  /** Reminds every day after the date until it is done */
+  untilDone: boolean;
 }
 
 export type ReminderStatusDto = "PENDING" | "SENDING" | "SENT" | "SKIPPED" | "FAILED";
@@ -34,6 +37,8 @@ export interface ReminderDto {
   at: string;
   status: ReminderStatusDto;
   isSnooze: boolean;
+  /** Days after the event, for "Keep reminding until done" */
+  followUp: number | null;
   sentVia: string | null;
   error: string | null;
 }
@@ -43,6 +48,7 @@ export interface EventDetailDto extends OccurrenceDto {
   startDate: string;
   repeatUntil: string | null;
   isFirst: boolean;
+  doneAt: string | null;
   rules: ReminderRuleInput[];
   reminders: ReminderDto[];
   notes: NoteSummaryDto[];
@@ -105,6 +111,8 @@ export interface HomeDto {
   today: string;
   next: EventDetailDto | null;
   week: OccurrenceDto[];
+  /** Past dates of "until done" events that are still open */
+  notDone: OccurrenceDto[];
   pinned: NoteSummaryDto[];
   health: HealthDto;
 }

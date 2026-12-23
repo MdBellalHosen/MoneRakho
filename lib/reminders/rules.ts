@@ -2,6 +2,7 @@ import {
   addDays, diffDays, displayTime, localNow, relativeDay, shortDate, toInstant,
   type LocalDate, type LocalTime,
 } from "../dates";
+import { FOLLOW_UP_DAYS } from "../config";
 import type { ReminderRuleInput } from "../schemas";
 
 /** Pure rules, used by both the server and the event form. No database here. */
@@ -22,6 +23,10 @@ export function usefulUntil(event: Timing, date: LocalDate, timezone: string): D
     ? toInstant(date, event.startTime, timezone)
     : toInstant(addDays(date, 1), "00:00", timezone);
 }
+
+/** The last moment to remind. Events that need to be done can still use it after their date. */
+export const lastCall = (event: Timing & { untilDone?: boolean }, date: LocalDate, timezone: string): Date =>
+  event.untilDone ? toInstant(addDays(date, FOLLOW_UP_DAYS + 1), "00:00", timezone) : usefulUntil(event, date, timezone);
 
 /** When a reminder must be sent. Null if the rule does not fit the event. */
 export function remindAt(rule: ReminderRuleInput, event: Timing, date: LocalDate, clock: Clock): Date | null {
@@ -99,5 +104,15 @@ export function buildMessage(
   return {
     title: `${event.title}, ${when}`,
     body: `${shortDate(date)}, ${time}${event.location ? `. ${event.location}` : ""}`,
+  };
+}
+
+/** For an event whose date has passed and that is not marked as done. */
+export function buildNotDoneMessage(event: { title: string }, date: LocalDate, timezone: string, now: Date): ReminderMessage {
+  const today = localNow(now, timezone).date;
+  const last = diffDays(date, today) >= FOLLOW_UP_DAYS;
+  return {
+    title: `Not done yet: ${event.title}`,
+    body: `It was ${relativeDay(date, today)}, ${shortDate(date)}. ${last ? "This is the last reminder. " : ""}Open it and tap Mark as done.`,
   };
 }

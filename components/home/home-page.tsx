@@ -1,17 +1,18 @@
 "use client";
 
-import { Bell, Search, Settings, TriangleAlert } from "lucide-react";
+import { Bell, Check, Search, Settings, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/client/api";
 import { useNow, useSettings } from "@/lib/client/hooks";
 import { getPushState, type PushState } from "@/lib/client/push";
-import { monthName, parts, relativeDay, longDate, weekdayName } from "@/lib/dates";
+import { monthName, parts, relativeDay, longDate, shortDate, weekdayName } from "@/lib/dates";
 import { describeInstant } from "@/lib/reminders/rules";
-import type { EventDetailDto, HealthDto, HomeDto } from "@/lib/types";
+import type { EventDetailDto, HealthDto, HomeDto, OccurrenceDto } from "@/lib/types";
 import { DayList } from "../events/day-list";
-import { timeLabel } from "../events/event-row";
+import { EventRow, timeLabel } from "../events/event-row";
+import { useDone } from "../events/use-done";
 import { NoteCard } from "../notes/note-card";
 import { Page } from "../page";
 import { Thread } from "../thread";
@@ -59,6 +60,7 @@ export function HomePage() {
       <HealthWarning health={health} timezone={settings.timezone} />
       <div className="grid gap-x-10 gap-y-9 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0 space-y-9">
+          {data.notDone.length > 0 && <NotDone events={data.notDone} today={today} />}
           {next ? <NextEvent event={next} today={today} timezone={settings.timezone} /> : (
             <div className="rounded-3xl bg-surface px-5 py-2 sm:px-7">
               <EmptyState title="Nothing to remember yet" text="Add an event, and your phone will remind you 2 days before and 1 day before.">
@@ -100,6 +102,24 @@ function NextEvent({ event, today, timezone }: { event: EventDetailDto; today: s
         <Thread date={event.date} startTime={event.startTime} reminders={event.reminders} timezone={timezone} now={now} />
       </div>
       {event.reminders.length === 0 && <p className="mt-4 text-base text-muted">No reminder is set for this event.</p>}
+    </section>
+  );
+}
+
+/** Things whose date passed. They stay here until they are done. */
+function NotDone({ events, today }: { events: OccurrenceDto[]; today: string }) {
+  const setDone = useDone();
+  return (
+    <section>
+      <h2 className="mb-1 text-section font-semibold">Not done yet</h2>
+      <ul className="divide-y divide-line">
+        {events.map((e) => (
+          <li key={`${e.id}-${e.date}`} className="flex items-center gap-4 py-1">
+            <div className="min-w-0 flex-1"><EventRow event={e} note={`${relativeDay(e.date, today)}, ${shortDate(e.date)}`} /></div>
+            <Button aria-label={`Done: ${e.title}`} onClick={() => void setDone(e, true)}><Check className="size-5" /> Done</Button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

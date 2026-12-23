@@ -79,6 +79,7 @@ const describe = (o: OccurrenceDto, today: LocalDate) => ({
   date: o.date,
   weekday: weekdayName(o.date),
   when: relativeDay(o.date, today),
+  ...(o.done ? { status: "done" } : o.untilDone && o.date < today ? { status: "not done yet" } : {}),
   time: o.startTime ? displayTime(o.startTime) + (o.endTime ? ` to ${displayTime(o.endTime)}` : "") : "all day",
   ...(o.location ? { location: o.location } : {}),
   ...(o.category ? { category: o.category.name } : {}),
@@ -107,13 +108,14 @@ export async function runTool(name: string, args: unknown, ctx: ToolContext): Pr
       case "get_reminders": {
         const a = z.object({ event_id: z.string(), date }).parse(args);
         const event = await getEvent(a.event_id, a.date);
-        const list = event.reminders.filter((r) => r.status !== "SKIPPED");
+        const list = event.reminders.filter((r) => r.status !== "SKIPPED" && !(r.followUp && r.status === "PENDING"));
         return {
           event: describe(event, today),
           reminders: list.map((r) => ({
             time: describeInstant(new Date(r.at), ctx.settings.timezone),
             status: { PENDING: "will be sent", SENDING: "being sent", SENT: "sent", FAILED: "could not be sent", SKIPPED: "skipped" }[r.status],
           })),
+          ...(event.untilDone && !event.done ? { after_the_date: "One reminder every day for up to 7 days, until the person marks it as done" } : {}),
           ...(list.length ? {} : { message: "No reminder is waiting for this event" }),
         };
       }

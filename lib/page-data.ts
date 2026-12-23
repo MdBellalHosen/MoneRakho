@@ -1,7 +1,7 @@
 import { addDays, localNow } from "./dates";
 import { db } from "./db";
 import { emailConfigured } from "./email/send";
-import { getEvent, listOccurrences, nextEvents } from "./events";
+import { getEvent, listOccurrences, nextEvents, notDoneEvents } from "./events";
 import { getHealth } from "./health";
 import { findNotes, toNoteSummary } from "./notes";
 import { pushConfigured } from "./push/send";
@@ -31,9 +31,10 @@ export async function loadSettings(): Promise<SettingsDto> {
 
 export async function loadHome(): Promise<HomeDto> {
   const today = localNow(new Date(), (await getSettings()).timezone).date;
-  const [[next], week, notes, health] = await Promise.all([
+  const [[next], week, notDone, notes, health] = await Promise.all([
     nextEvents(1),
     listOccurrences(today, addDays(today, 7)),
+    notDoneEvents(today),
     findNotes({ take: 50 }),
     getHealth(),
   ]);
@@ -41,6 +42,7 @@ export async function loadHome(): Promise<HomeDto> {
     today,
     next: next ? await getEvent(next.id, next.date) : null,
     week,
+    notDone,
     pinned: notes.filter((n) => n.pinned).map(toNoteSummary),
     health,
   };

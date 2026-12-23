@@ -107,7 +107,7 @@ export function CalendarPage() {
         <h1 className="mr-auto">
           {view === "agenda" ? <span className="text-title font-bold">{heading}</span> : (
             <button type="button" onClick={() => setPicking(true)} aria-label={`${heading} ${parts(selected).year}. Choose another month`} className="-ml-1.5 flex min-h-11 items-center gap-1.5 rounded-xl px-1.5 hover:bg-sunken">
-              <span className="text-title font-bold">{heading}</span>
+              <span className="text-title font-bold">{heading}</span>{" "}
               <span className="tabular self-end pb-1 text-lg text-muted">{parts(selected).year}</span>
               <ChevronDown aria-hidden className="size-5 text-muted" />
             </button>

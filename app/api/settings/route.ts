@@ -16,7 +16,7 @@ export const PATCH = withAuth(async (request) => {
   if (patch.defaultReminderTime && patch.defaultReminderTime !== before.defaultReminderTime) {
     const clock = clockFrom({ ...before, defaultReminderTime: patch.defaultReminderTime });
     const events = await db.event.findMany({
-      where: { deletedAt: null, rules: { some: { kind: "DAYS", timeOfDay: null } } },
+      where: { deletedAt: null, OR: [{ untilDone: true }, { rules: { some: { kind: "DAYS", timeOfDay: null } } }] },
       select: { id: true },
     });
     for (const { id } of events) await db.$transaction((tx) => syncEventReminders(tx, id, clock));
